@@ -31,6 +31,11 @@ def token_required(view_func):
             return view_func(*bound_args, **kwargs)
 
 
+        if settings.DEV_AUTH_BYPASS:
+            user, _ = get_user_model().objects.get_or_create(username=settings.DEV_AUTH_USERNAME or "dev-student")
+            request.user = user
+            return view_func(*bound_args, **kwargs)
+
         auth_header = request.headers.get("Authorization") or request.META.get(
             "HTTP_AUTHORIZATION"
         )

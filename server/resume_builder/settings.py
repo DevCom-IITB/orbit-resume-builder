@@ -32,6 +32,10 @@ REACH_ORIGINS = env.list(
     "REACH_ORIGINS", default=["http://localhost:3000"] if DEBUG else []
 )
 
+# Local development only: skip REACH token checks and act as one fixed user.
+# Ignored unless DEBUG is on, so it can never be active in production.
+DEV_AUTH_BYPASS = DEBUG and env.bool("DEV_AUTH_BYPASS", default=False)
+
 # Shared secret between Orbit and REACH's verify endpoint. The well-known dev
 # value is only allowed with DEBUG; in production an unset key fails closed.
 RB_SERVICE_KEY = env(
