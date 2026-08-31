@@ -109,13 +109,31 @@ class LLMClient:
 
     @staticmethod
     def _clean_json_text(text: str) -> str:
+        """Pull the JSON payload out of a model response.
+
+        Models routinely wrap JSON in fences and sometimes add a sentence
+        before or after it ("Here's the JSON: ```json ... ``` Let me know…"),
+        so strip fences first and fall back to slicing the outermost
+        object/array.
+        """
         text = text.strip()
-        if text.startswith("```json"):
-            text = text[len("```json"):].strip()
-        if text.startswith("```"):
-            text = text[len("```"):].strip()
-        if text.endswith("```"):
-            text = text[:-3].strip()
+
+        if "```" in text:
+            for part in text.split("```"):
+                part = part.strip()
+                if part.startswith("json"):
+                    part = part[len("json"):].strip()
+                if part.startswith("{") or part.startswith("["):
+                    return part
+
+        starts = [i for i in (text.find("{"), text.find("[")) if i != -1]
+        if starts:
+            start = min(starts)
+            end_char = "}" if text[start] == "{" else "]"
+            end = text.rfind(end_char)
+            if end != -1 and end > start:
+                return text[start : end + 1].strip()
+
         return text
 
 
