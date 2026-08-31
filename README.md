@@ -178,6 +178,14 @@ cd client && npm run lint && npx prettier --check . && npm run build
 
 Tests that need the RAG extras skip themselves when those are not installed.
 
+There is also an end-to-end smoke test that drives a running server the way a
+browser session does — auth, the template catalogue, the resume lifecycle,
+section rules, cross-user isolation and rendering:
+
+```bash
+bash scripts/smoke.sh     # needs the server running with DEV_AUTH_BYPASS=True
+```
+
 ## Contributing
 
 - Run `ruff check . --fix` in `server/` before committing.
