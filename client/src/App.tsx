@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { useAuth } from './auth/AuthProvider'
 import EditorPanel from './components/editor-panel/editor-layout'
 import ResumeViewer from './components/editor-panel/ResumeViewer'
 import { getResume, patchResume, renderResume } from './lib/api'
 import type { Resume } from './types/resume'
 
 function App() {
-    const { token } = useAuth()
     const { resumeId } = useParams()
 
     const [resume, setResume] = useState<Resume | null>(null)
@@ -45,7 +43,7 @@ function App() {
         return () => {
             cancelled = true
         }
-    }, [token, resumeId])
+    }, [resumeId])
 
     // Clean up blob URL on unmount
     useEffect(() => {
@@ -76,20 +74,6 @@ function App() {
         }
     }
 
-    // if (!token) {
-    //     return (
-    //         <div className="app-shell">
-    //             <div
-    //                 className="card"
-    //                 style={{ textAlign: 'center', marginTop: '20vh' }}
-    //             >
-    //                 <h2>Authenticating...</h2>
-    //                 <p className="muted">Waiting for secure token from REACH.</p>
-    //             </div>
-    //         </div>
-    //     )
-    // }
-
     if (!resumeId) {
         return <Navigate to="/home" replace />
     }
@@ -107,7 +91,7 @@ function App() {
         )
     }
 
-    if (!resume) {
+    if (loadError || !resume) {
         return (
             <div className="app-shell">
                 <div

@@ -1,14 +1,17 @@
-import tempfile
-from pathlib import Path
 from unittest import TestCase
+
+import pytest
 from django.test import TestCase as DjangoTestCase
-from rag.models import ReferenceResume
-from rag.utils import (
-    EmbeddingService,
-    ChromaService,
-    split_resume_into_sections,
-    chunk_section_content,
-)
+
+
+# rag.utils needs pymupdf/chromadb/sentence-transformers, which live in
+# requirements-rag.txt. Skip the module when they are not installed.
+rag_utils = pytest.importorskip("rag.utils")
+
+EmbeddingService = rag_utils.EmbeddingService
+ChromaService = rag_utils.ChromaService
+split_resume_into_sections = rag_utils.split_resume_into_sections
+chunk_section_content = rag_utils.chunk_section_content
 
 
 class RAGPipelineTest(TestCase):

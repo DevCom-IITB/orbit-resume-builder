@@ -138,3 +138,23 @@ class Version(models.Model):
     def __str__(self):
         return f"Version of {self.resume.title} at {self.created_at}"
 
+
+
+class GitHubAccount(models.Model):
+    """A user's connected GitHub account.
+
+    The OAuth access token is stored against the Django user rather than in
+    the session, because the SPA authenticates with a Bearer token and sends
+    no session cookie (it is served cross-origin, often inside an iframe).
+    """
+
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="github_account"
+    )
+    access_token = models.CharField(max_length=255)
+    github_login = models.CharField(max_length=128, blank=True, default="")
+    scope = models.CharField(max_length=255, blank=True, default="")
+    connected_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user.username} -> github:{self.github_login or '?'}"

@@ -22,10 +22,9 @@ from .serializers import (
     ResumeTemplateSerializer,
     SectionEntrySerializer,
     SectionSerializer,
-    VersionSerializer,
     VisualThemeSerializer,
 )
-from rag.retrieval.filtering import SectionKey
+from rag import service as rag_service
 
 
 def _get_resume_or_404(resume_id, user):
@@ -63,11 +62,14 @@ class TemplateListView(APIView):
 class VisualThemeListView(APIView):
     @token_required
     def get(self, request):
-        qs = VisualTheme.objects.all()
+        themes = list(VisualTheme.objects.all())
         family = request.GET.get("family")
         if family:
-            qs = qs.filter(compatible_families__contains=family)
-        return Response(VisualThemeSerializer(qs, many=True).data)
+            # compatible_families is a JSONField list. A `__contains` lookup on
+            # it is unsupported on SQLite (the default backend), so filter in
+            # Python — there are only a handful of themes.
+            themes = [t for t in themes if family in (t.compatible_families or [])]
+        return Response(VisualThemeSerializer(themes, many=True).data)
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -308,13 +310,21 @@ class EntryListCreate(APIView):
         max_order = section.entries.order_by("-order").values_list("order", flat=True).first()
         new_order = (max_order or -1) + 1
 
+        # Content may be supplied up front (e.g. the GitHub project importer,
+        # which has already produced structured JSON). Such an entry is
+        # immediately renderable, so it skips the "pending" state.
+        content = request.data.get("content")
+
         entry = SectionEntry.objects.create(
             section=section,
             order=new_order,
             raw_input=request.data.get("raw_input", ""),
-            content=None,
-            generation_status="pending",
+            content=content,
+            generation_status="done" if content else "pending",
         )
+        if content:
+            resume.latex_cache_valid = False
+            resume.save(update_fields=["latex_cache_valid"])
         return Response(SectionEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
 
 
@@ -336,6 +346,10 @@ class EntryDetail(APIView):
             entry.raw_input = request.data["raw_input"]
         if "content" in request.data:
             entry.content = request.data["content"]
+            # Only "done" entries reach the PDF. An entry the user typed or
+            # edited by hand is just as final as a generated one, so writing
+            # content promotes it; clearing content sends it back to pending.
+            entry.generation_status = "done" if entry.content else "pending"
             resume.latex_cache_valid = False
             resume.save(update_fields=["latex_cache_valid"])
         if "order" in request.data:
@@ -396,28 +410,12 @@ class GenerateEntryView(APIView):
         entry.save(update_fields=["generation_status"])
 
         try:
-            # Only these section types have a senior-resume retrieval repository.
-            RETRIEVAL_SECTION_KEYS = {s.value for s in SectionKey}
-
-            retrieved_context = None
-            if stdef.key in RETRIEVAL_SECTION_KEYS:
-                from rag.chroma_client import get_resume_collection
-                from rag.retrieval.main_pipeline import run_retrieval_pipeline
-
-                try:
-                    collection = get_resume_collection()
-                    rag_result = run_retrieval_pipeline(
-                        query=entry.raw_input,
-                        section_key=stdef.key,
-                        chroma_collection=collection,
-                        top_n=20,
-                        top_m=5,
-                    )
-                    retrieved_context = rag_result.get("retrieved_context")
-                except Exception as rag_exc:
-                    # Don't crash generation if retrieval fails — proceed without context.
-                    print(f"[WARN] RAG retrieval failed: {rag_exc}")
-                    retrieved_context = None
+            # Reference examples from senior resumes, when the index is
+            # available. Returns None (never raises) if RAG is off, the extras
+            # are not installed, or this section has no reference corpus.
+            retrieved_context = rag_service.retrieve_context(
+                section_key=stdef.key, query=entry.raw_input
+            )
 
             prompt = build_resume_prompt(
                 section_type=stdef.key,

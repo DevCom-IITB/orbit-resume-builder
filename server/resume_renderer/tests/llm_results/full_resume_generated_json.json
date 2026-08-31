@@ -1,20 +1,28 @@
 {
   "header": {
     "name": "Kushagra Misra",
-    "edu": "B.Tech. in Computer Science and Engineering, IIT Bombay",
-    "contact": {
-      "email": "kushagra@example.com",
-      "phone": "+91 9876543210",
-      "linkedin": "kushagra-misra",
-      "github": "kushagramisra06"
-    }
+    "roll_no": "23B0001",
+    "department": "Computer Science and Engineering",
+    "degree": "B.Tech.",
+    "institution": "Indian Institute of Technology Bombay",
+    "gender": "Male",
+    "email": "kushagra@example.com",
+    "phone": "+91 9876543210"
   },
   "education": [
     {
-      "degree": "B.Tech. in Computer Science and Engineering",
-      "institution": "Indian Institute of Technology Bombay",
-      "cpi": "9.22/10",
-      "year": "2025-2029"
+      "examination": "B.Tech.",
+      "university": "IIT Bombay",
+      "institute": "Indian Institute of Technology Bombay",
+      "year": "2029",
+      "cpi": "9.22"
+    },
+    {
+      "examination": "Class XII (CBSE)",
+      "university": "CBSE",
+      "institute": "Delhi Public School",
+      "year": "2025",
+      "cpi": "92.3%"
     }
   ],
   "professional_experience": [
@@ -26,7 +34,8 @@
       "bullets": [
         "Developed responsive website pages using React and Tailwind CSS to improve the user interface.",
         "Identified and resolved responsiveness and UI issues to ensure a consistent user experience."
-      ]
+      ],
+      "summary": "Built and refined customer-facing web pages for a housing-finance platform."
     }
   ],
   "key_projects": [
@@ -115,7 +124,13 @@
     }
   ],
   "scholastic_achievements": [
-    "Secured All India Rank 3809 in JEE Advanced and achieved 99.5 percentile in JEE Mains",
-    "Achieved 92.3% in CBSE Class XII Board Exams and 96.6% in ICSE Class X Board Exams"
+    {
+      "text": "Secured All India Rank 3809 in JEE Advanced among 180,000 candidates",
+      "year": "2025"
+    },
+    {
+      "text": "Achieved 99.5 percentile in JEE Main among 1.2 million candidates",
+      "year": "2025"
+    }
   ]
 }

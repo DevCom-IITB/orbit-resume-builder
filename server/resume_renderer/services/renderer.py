@@ -129,10 +129,17 @@ def assemble_resume_latex(resume) -> str:
 
         sections_latex.append(section_latex)
 
-    #preamble = (resume.visual_theme.latex_preamble or "").strip() or TEMPLATE
-    full_latex = resume.visual_theme.latex_preamble.replace(
-    "__CONTENT__", "\n".join(sections_latex)
-)
+    preamble = resume.visual_theme.latex_preamble or ""
+    if "__CONTENT__" not in preamble:
+        # The data migration creates themes with an empty preamble and leaves
+        # seed_templates to fill them in. Without this check the substitution
+        # is a no-op and the user silently gets a blank PDF.
+        raise RuntimeError(
+            f"Visual theme '{resume.visual_theme.key}' has no usable LaTeX preamble "
+            "(no __CONTENT__ placeholder). Run: python manage.py seed_templates"
+        )
+
+    full_latex = preamble.replace("__CONTENT__", "\n".join(sections_latex))
 
     resume.cached_latex = full_latex
     resume.latex_cache_valid = True

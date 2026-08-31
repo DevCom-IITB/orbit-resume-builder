@@ -9,7 +9,7 @@ import {
     listResumes,
     patchResume,
 } from '../../lib/api'
-import type { ResumeListItem } from '../../types/resume'
+import type { JsonValue, ResumeListItem } from '../../types/resume'
 import '../App.css'
 import type { Status } from '../../types/status'
 
@@ -58,7 +58,7 @@ function Home() {
         templateKey: string
         visualThemeKey: string
         pages: number
-        configOverride: Record<string, unknown>
+        configOverride: Record<string, JsonValue>
     }) => {
         setCreating(true)
         setError(null)

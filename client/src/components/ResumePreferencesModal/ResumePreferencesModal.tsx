@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import styled, { keyframes } from 'styled-components'
 import ToggleGroup from './ToggleGroup'
 import ResumePreview from './ResumePreview'
+import type { JsonValue } from '../../types/resume'
 
 // ── Animations ──────────────────────────────────────────────────────────────
 
@@ -20,6 +21,8 @@ const Overlay = styled.div`
     align-items: center;
     justify-content: center;
     z-index: 1000;
+    background: rgba(15, 23, 42, 0.45);
+    animation: ${fadeIn} 0.18s ease;
 `
 
 const Modal = styled.div`
@@ -135,7 +138,7 @@ interface Props {
         templateKey: string
         visualThemeKey: string
         pages: number
-        configOverride: Record<string, unknown>
+        configOverride: Record<string, JsonValue>
     }) => void | Promise<void>
 }
 
@@ -168,7 +171,7 @@ export default function ResumePreferencesModal({
             resumeType === 'iitb' ? 'iitb-general' : 'external-standard'
         const visualThemeKey =
             resumeType === 'iitb' ? 'iitb-classic' : 'external-standard'
-        const configOverride: Record<string, unknown> =
+        const configOverride: Record<string, JsonValue> =
             resumeType === 'iitb' ? { header_style: header } : {}
         await onCreate({
             fileName: fileName.trim(),

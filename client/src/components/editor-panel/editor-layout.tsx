@@ -12,8 +12,9 @@ import { useNavigate } from 'react-router-dom'
 import type { Resume, SectionEntry } from '../../types/resume'
 import type { LocalSection, LocalEntry } from '../../types/editor-panel/local-state'
 import { toLocalSection } from '../../types/editor-panel/local-state'
-import { updateSection } from '../../lib/api'
-import type { Repo } from '../../types/editor-panel/repos'
+import { addEntry, updateSection } from '../../lib/api'
+import type { ExtractedProject } from '../../types/resume'
+import { toLocalEntry } from '../../types/editor-panel/local-state'
 
 // Maps section_type key → short label used in "Experience 1", "Project 2" etc.
 const ITEM_LABELS: Record<string, string> = {
@@ -31,15 +32,13 @@ function getItemLabel(sectionTypeKey: string): string {
     return ITEM_LABELS[sectionTypeKey] ?? sectionTypeKey
 }
 
-function repoToLocalEntry(repo: Repo): LocalEntry {
-    return {
-        id: crypto.randomUUID(),
-        order: 1,
-        rawInput: repo.name,
-        content: '',
-        generationStatus: 'done',
-        isCollapsed: true
-    }
+/** Human-readable source text kept alongside an imported project, so a later
+ *  regenerate has something to work from. */
+function projectToRawInput(project: ExtractedProject): string {
+    const parts = [project.title, project.organization, project.summary]
+    if (project.bullets?.length) parts.push(project.bullets.join('\n'))
+    if (project.source_repo) parts.push(`Imported from ${project.source_repo}`)
+    return parts.filter(Boolean).join('\n')
 }
 
 interface EditorPanelProps {
@@ -147,28 +146,46 @@ const EditorPanel = ({
         })
     }
 
-    const handleImportRepos = (sectionKey: string, importedRepos: Repo[]) => {
-        console.log(importedRepos)
-    
-        // need to process the repos to match the sectionType
-        // assume processedRepos is the const which contains 
-        // the data after processing to match datatpye of Section 
-        const processedRepos = importedRepos.map(repoToLocalEntry)
-        
-        setSections(prev => 
-            prev.map(section => {
-                if(section.sectionType.key !== sectionKey) return section;
+    /** Persist imported GitHub projects as real entries, then show them. */
+    const handleImportRepos = async (
+        sectionKey: string,
+        projects: ExtractedProject[]
+    ) => {
+        const target = sections.find((s) => s.sectionType.key === sectionKey)
+        if (!target || projects.length === 0) return
 
-                return {
-                    ...section,
+        const created: LocalEntry[] = []
+        for (const project of projects) {
+            try {
+                // Send content along with the entry so the server marks it
+                // "done" — anything still "pending" is skipped when the PDF
+                // is assembled.
+                const entry = await addEntry(
+                    resume.id,
+                    target.id,
+                    projectToRawInput(project),
+                    {
+                        title: project.title,
+                        organization: project.organization,
+                        summary: project.summary,
+                        timeline: project.timeline,
+                        bullets: project.bullets,
+                    }
+                )
+                created.push({ ...toLocalEntry(entry), isCollapsed: false })
+            } catch (err) {
+                console.error('[EditorPanel] Failed to save imported project:', err)
+            }
+        }
 
-                    entries: [
-                        ...section.entries,
-                        ...processedRepos
-                    ]
-                }
-            })
-            
+        if (created.length === 0) return
+
+        setSections((prev) =>
+            prev.map((section) =>
+                section.id === target.id
+                    ? { ...section, entries: [...section.entries, ...created] }
+                    : section
+            )
         )
     }
 

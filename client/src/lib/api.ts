@@ -1,5 +1,10 @@
 import axios from 'axios'
+import type { Repo } from '../types/editor-panel/repos'
 import type {
+    EntryContent,
+    ExtractedProject,
+    GithubStatus,
+    JsonValue,
     Resume,
     ResumeListItem,
     ResumeSection,
@@ -22,21 +27,14 @@ export const APIInstance = axios.create({
     },
 })
 
-export const GithubAPIInstance = axios.create({
-    baseURL: import.meta.env?.VITE_API_HOST,
-    timeout: 300000,
-    withCredentials: true,
-    headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-    },
-})
-
 // ============================================================================
 // RESPONSE MAPPING HELPERS
 // ============================================================================
 
-function mapEntry(raw: any): SectionEntry {
+/** Raw JSON off the wire, before it is mapped into a typed model. */
+type ApiPayload = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+
+function mapEntry(raw: ApiPayload): SectionEntry {
     return {
         id: raw.id,
         order: raw.order,
@@ -46,7 +44,7 @@ function mapEntry(raw: any): SectionEntry {
     }
 }
 
-function mapSection(raw: any): ResumeSection {
+function mapSection(raw: ApiPayload): ResumeSection {
     return {
         id: raw.id,
         sectionType: {
@@ -61,7 +59,7 @@ function mapSection(raw: any): ResumeSection {
     }
 }
 
-function mapResume(raw: any): Resume {
+function mapResume(raw: ApiPayload): Resume {
     return {
         id: raw.id,
         title: raw.title,
@@ -76,7 +74,7 @@ function mapResume(raw: any): Resume {
     }
 }
 
-function mapListItem(raw: any): ResumeListItem {
+function mapListItem(raw: ApiPayload): ResumeListItem {
     return {
         id: raw.id,
         title: raw.title,
@@ -88,7 +86,7 @@ function mapListItem(raw: any): ResumeListItem {
     }
 }
 
-function mapTemplate(raw: any): ResumeTemplate {
+function mapTemplate(raw: ApiPayload): ResumeTemplate {
     return {
         key: raw.key,
         displayName: raw.display_name,
@@ -96,7 +94,7 @@ function mapTemplate(raw: any): ResumeTemplate {
         domain: raw.domain,
         maxPages: raw.max_pages,
         templateConfig: raw.template_config ?? {},
-        availableThemes: (raw.available_themes ?? []).map((t: any): VisualTheme => ({
+        availableThemes: (raw.available_themes ?? []).map((t: ApiPayload): VisualTheme => ({
             key: t.key,
             displayName: t.display_name,
             compatibleFamilies: t.compatible_families ?? [],
@@ -116,7 +114,7 @@ export async function listTemplates(): Promise<ResumeTemplate[]> {
 export async function listThemes(family?: string): Promise<VisualTheme[]> {
     const params = family ? { family } : {}
     const res = await APIInstance.get('/api/resumes/themes/', { params })
-    return res.data.map((t: any): VisualTheme => ({
+    return res.data.map((t: ApiPayload): VisualTheme => ({
         key: t.key,
         displayName: t.display_name,
         compatibleFamilies: t.compatible_families ?? [],
@@ -145,7 +143,7 @@ export interface CreateResumePayload {
     templateKey: string
     visualThemeKey: string
     pages?: number
-    configOverride?: Record<string, any>
+    configOverride?: Record<string, JsonValue>
 }
 
 export async function createResume(payload: CreateResumePayload): Promise<Resume> {
@@ -163,12 +161,12 @@ export interface PatchResumePayload {
     title?: string
     visualThemeKey?: string
     pages?: number
-    configOverride?: Record<string, any>
+    configOverride?: Record<string, JsonValue>
     isPinned?: boolean
 }
 
 export async function patchResume(id: string, payload: PatchResumePayload): Promise<Resume> {
-    const body: Record<string, any> = {}
+    const body: Record<string, unknown> = {}
     if (payload.title !== undefined) body.title = payload.title
     if (payload.visualThemeKey !== undefined) body.visual_theme_key = payload.visualThemeKey
     if (payload.pages !== undefined) body.pages = payload.pages
@@ -203,7 +201,7 @@ export async function updateSection(
     sectionId: string,
     payload: { order?: number; isVisible?: boolean }
 ): Promise<ResumeSection> {
-    const body: Record<string, any> = {}
+    const body: Record<string, unknown> = {}
     if (payload.order !== undefined) body.order = payload.order
     if (payload.isVisible !== undefined) body.is_visible = payload.isVisible
     const res = await APIInstance.patch(
@@ -224,11 +222,16 @@ export async function deleteSection(resumeId: string, sectionId: string): Promis
 export async function addEntry(
     resumeId: string,
     sectionId: string,
-    rawInput = ''
+    rawInput = '',
+    content?: unknown
 ): Promise<SectionEntry> {
+    const body: Record<string, unknown> = { raw_input: rawInput }
+    // Supplying content up front marks the entry as generated, so it renders
+    // straight away instead of sitting in "pending".
+    if (content !== undefined) body.content = content
     const res = await APIInstance.post(
         `/api/resumes/${resumeId}/sections/${sectionId}/entries/`,
-        { raw_input: rawInput }
+        body
     )
     return mapEntry(res.data)
 }
@@ -237,9 +240,9 @@ export async function updateEntry(
     resumeId: string,
     sectionId: string,
     entryId: string,
-    payload: { rawInput?: string; content?: any; order?: number }
+    payload: { rawInput?: string; content?: EntryContent; order?: number }
 ): Promise<SectionEntry> {
-    const body: Record<string, any> = {}
+    const body: Record<string, unknown> = {}
     if (payload.rawInput !== undefined) body.raw_input = payload.rawInput
     if (payload.content !== undefined) body.content = payload.content
     if (payload.order !== undefined) body.order = payload.order
@@ -300,42 +303,62 @@ export async function renderResume(resumeId: string): Promise<RenderedResumeResp
     return { pdfUrl, latexCode }
 }
 
-export async function getGithubAuthorizationUrl(redirectTo: string): Promise<string> {
-    const res = await APIInstance.get(
-        "/api/resume-renderer/github/connect/",
-        {
-            params: {
-                redirect_to: redirectTo,
-            },
-        }
-    )
-
+export async function getGithubAuthorizationUrl(
+    redirectTo: string
+): Promise<string> {
+    const res = await APIInstance.get('/api/resume-renderer/github/connect/', {
+        params: { redirect_to: redirectTo },
+    })
     return res.data.authorization_url
 }
 
-export async function getGithubStatus(): Promise<boolean> {
-    const res = await GithubAPIInstance.get(
-        "/api/resume-renderer/github/status/"
-    )
-
-    return res.data.connected
+export async function getGithubStatus(): Promise<GithubStatus> {
+    const res = await APIInstance.get('/api/resume-renderer/github/status/')
+    return {
+        connected: Boolean(res.data?.connected),
+        login: res.data?.login ?? '',
+        configured: res.data?.configured !== false,
+    }
 }
 
-export async function getGithubRepositories() {
-    const res = await GithubAPIInstance.get(
-        "/api/resume-renderer/github/repositories/"
-    )
-
-    return res.data.data
+export async function disconnectGithub(): Promise<void> {
+    await APIInstance.delete('/api/resume-renderer/github/status/')
 }
 
-export async function importGithubProjects(repositories: Repo[]) {
-    const res = await GithubAPIInstance.post(
-        "/api/resume-renderer/github/import-projects/",
+export async function getGithubRepositories(): Promise<Repo[]> {
+    const res = await APIInstance.get(
+        '/api/resume-renderer/github/repositories/'
+    )
+    return (res.data?.data ?? []).map(
+        (raw: Record<string, unknown>): Repo => ({
+            id: Number(raw.id),
+            name: String(raw.name ?? ''),
+            fullName: String(raw.full_name ?? ''),
+            owner: String(raw.owner ?? ''),
+            description: String(raw.description ?? ''),
+            language: String(raw.language ?? ''),
+            stars: Number(raw.stargazers_count ?? 0),
+            htmlUrl: String(raw.html_url ?? ''),
+            isPrivate: Boolean(raw.private),
+            selected: false,
+        })
+    )
+}
+
+export async function importGithubProjects(
+    repositories: Repo[]
+): Promise<ExtractedProject[]> {
+    const res = await APIInstance.post(
+        '/api/resume-renderer/github/import-projects/',
         {
-            repositories,
+            repositories: repositories.map((repo) => ({
+                name: repo.name,
+                owner: repo.owner,
+                description: repo.description,
+                language: repo.language,
+                stargazers_count: repo.stars,
+            })),
         }
     )
-
-    return res.data.data
+    return res.data?.data ?? []
 }

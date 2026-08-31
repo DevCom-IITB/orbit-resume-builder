@@ -7,7 +7,6 @@ rerank -> structured JSON context for the prompt builder.
 This is the single entry point the prompt builder should call.
 """
 
-import os
 from typing import Any, Dict, List, Optional
 
 from sentence_transformers import SentenceTransformer,CrossEncoder
@@ -38,7 +37,7 @@ def run_retrieval_pipeline(
     top_m: int = 5,
     extra_filters: Optional[Dict[str, Any]] = None,
     encoder: Optional[SentenceTransformer] = None,
-    _cross_encoder: Optional[CrossEncoder] = None,
+    cross_encoder: Optional[CrossEncoder] = None,
 ) -> Dict[str, Any]:
     """
     Full RAG retrieval pipeline.
@@ -51,6 +50,7 @@ def run_retrieval_pipeline(
         top_m: final chunks returned after rerank.
         extra_filters: optional additional metadata equality filters.
         encoder: override shared embedding model (mainly for tests).
+        cross_encoder: override shared rerank model (mainly for tests).
 
     Returns:
         {
@@ -66,6 +66,7 @@ def run_retrieval_pipeline(
         }
     """
     active_encoder = encoder or _embedding_encoder
+    active_cross_encoder = cross_encoder or _cross_encoder
 
     cleaned_query, query_embedding = process_query(query, encoder=active_encoder)
 
@@ -87,7 +88,7 @@ def run_retrieval_pipeline(
         query_text=cleaned_query,
         candidates=candidates,
         top_m=top_m,
-        cross_encoder=_cross_encoder,
+        cross_encoder=active_cross_encoder,
     )
 
     retrieved_context: List[Dict[str, Any]] = [

@@ -1,0 +1,13 @@
+# Optional extras for the RAG retrieval pipeline.
+#
+#   pip install -r requirements-rag.txt
+#
+# These pull in torch and are several GB. The app runs fine without them —
+# retrieval is skipped unless RAG_ENABLED=True *and* these are importable.
+# Needed for `manage.py importReferenceResumes` and for retrieval-augmented
+# generation in the generate endpoint.
+pymupdf>=1.28.0
+pytesseract>=0.3.13
+Pillow>=12.3.0
+chromadb>=1.5.9
+sentence-transformers>=5.6.0

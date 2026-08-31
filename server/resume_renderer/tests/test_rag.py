@@ -68,7 +68,9 @@ sys.modules["sentence_transformers"] = fake_module
 # ---------------------------------------------------------------------------
 # Now safe to import the real pipeline modules
 # ---------------------------------------------------------------------------
-import chromadb  # noqa: E402
+# chromadb ships in requirements-rag.txt, not the base install — skip the
+# whole module rather than failing collection when the extras are absent.
+chromadb = pytest.importorskip("chromadb")  # noqa: E402
 
 from rag.retrieval.filtering import (  # noqa: E402
     validate_section_key,
