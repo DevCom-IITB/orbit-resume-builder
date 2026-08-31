@@ -82,14 +82,24 @@ if _cache_client is not None:
             cache_volume = None
 
 
+CACHE_MARKER = "% renderer-v2"
+
+
 def assemble_resume_latex(resume) -> str:
     """
     Assembles the full LaTeX document for a Resume instance.
     Uses the resume's visual_theme for the preamble and converter set.
     Updates resume.cached_latex and resume.latex_cache_valid.
     """
-    cache_marker = "% renderer-v2"
-    if resume.latex_cache_valid and resume.cached_latex and cache_marker in resume.cached_latex:
+    # Stamped into every document this version assembles. Bumping it
+    # invalidates every cached_latex written by an older renderer, which is
+    # what makes a converter or preamble change take effect on resumes whose
+    # content has not been touched since.
+    if (
+        resume.latex_cache_valid
+        and resume.cached_latex
+        and CACHE_MARKER in resume.cached_latex
+    ):
         return resume.cached_latex
 
     from resume_renderer.schemas.converter_registry import get_converter
@@ -142,7 +152,9 @@ def assemble_resume_latex(resume) -> str:
             "(no __CONTENT__ placeholder). Run: python manage.py seed_templates"
         )
 
-    full_latex = preamble.replace("__CONTENT__", "\n".join(sections_latex))
+    full_latex = f"{CACHE_MARKER}\n" + preamble.replace(
+        "__CONTENT__", "\n".join(sections_latex)
+    )
 
     resume.cached_latex = full_latex
     resume.latex_cache_valid = True

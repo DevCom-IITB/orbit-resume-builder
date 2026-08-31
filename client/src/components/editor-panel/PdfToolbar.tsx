@@ -119,6 +119,16 @@ const IconButton = styled.button`
     &:hover {
         background-color: #eff6ff;
     }
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
 `
 
 interface PdfToolbarProps {
@@ -130,6 +140,8 @@ interface PdfToolbarProps {
     onCopyLatex?: () => void
     onDownloadPdf?: () => void
     onDownloadLatex?: () => void
+    onRefresh?: () => void
+    isRefreshing?: boolean
 }
 
 export default function PdfToolbar({
@@ -139,6 +151,8 @@ export default function PdfToolbar({
     onZoomOut,
     onCopyLatex,
     onDownloadPdf,
+    onRefresh,
+    isRefreshing = false,
     onDownloadLatex,
 }: PdfToolbarProps) {
     const [isFitOpen, setIsFitOpen] = useState(false)
@@ -281,6 +295,40 @@ export default function PdfToolbar({
             {/* CENTER: New Minimalist Zoom Bar */}
             <ToolbarGroup style={{ flex: 1, justifyContent: 'center' }}>
                 <ButtonGroup style={{ padding: '0 4px', gap: '12px' }}>
+                    {onRefresh && (
+                        <IconButton
+                            onClick={onRefresh}
+                            disabled={isRefreshing}
+                            title={
+                                isRefreshing
+                                    ? 'Rebuilding preview…'
+                                    : 'Rebuild preview'
+                            }
+                        >
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={
+                                    isRefreshing
+                                        ? {
+                                              animation:
+                                                  'spin 1s linear infinite',
+                                          }
+                                        : undefined
+                                }
+                            >
+                                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                                <path d="M21 3v6h-6" />
+                            </svg>
+                        </IconButton>
+                    )}
+
                     <IconButton onClick={onZoomOut} title="Zoom Out">
                         <svg
                             width="16"

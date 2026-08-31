@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import styled from 'styled-components'
 import PdfCanvas from './PdfCanvas'
 import PdfToolbar from './PdfToolbar'
@@ -58,6 +58,8 @@ interface ResumeViewerProps {
     renderStatus: 'idle' | 'loading' | 'success' | 'error'
     isExpanded: boolean
     onToggleExpand: () => void
+    onRefresh: () => void
+    renderError: string | null
 }
 
 export default function ResumeViewer({
@@ -66,6 +68,8 @@ export default function ResumeViewer({
     renderStatus,
     isExpanded,
     onToggleExpand,
+    onRefresh,
+    renderError,
 }: ResumeViewerProps) {
     const [fitMode, setFitMode] = useState<'width' | 'height'>('width')
     const [zoom, setZoom] = useState<number | null>(null)
@@ -77,12 +81,6 @@ export default function ResumeViewer({
         setFitMode(mode)
         setZoom(null)
     }
-
-    useEffect(() => {
-        return () => {
-            if (pdfUrl) URL.revokeObjectURL(pdfUrl)
-        }
-    }, [pdfUrl])
 
     const handleDownloadPdf = () => {
         if (!pdfUrl) return alert('Render the resume first!')
@@ -127,11 +125,13 @@ export default function ResumeViewer({
                 onCopyLatex={handleCopyLatex}
                 onDownloadPdf={handleDownloadPdf}
                 onDownloadLatex={handleDownloadLatex}
+                onRefresh={onRefresh}
+                isRefreshing={renderStatus === 'loading'}
             />
 
             {renderStatus === 'error' && (
                 <ErrorMessage>
-                    Error rendering PDF. Check the console.
+                    {renderError ?? 'Could not render the PDF.'}
                 </ErrorMessage>
             )}
 
