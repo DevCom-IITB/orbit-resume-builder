@@ -42,8 +42,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const [token, setTokenState] = useState<string | null>(
         () => DEV_TOKEN || readStoredToken()
     )
-    const [isResolved, setIsResolved] = useState<boolean>(
-        () => Boolean(DEV_TOKEN || readStoredToken())
+    const [isResolved, setIsResolved] = useState<boolean>(() =>
+        Boolean(DEV_TOKEN || readStoredToken())
     )
     const pendingRefresh = useRef<((t: string | null) => void) | null>(null)
 

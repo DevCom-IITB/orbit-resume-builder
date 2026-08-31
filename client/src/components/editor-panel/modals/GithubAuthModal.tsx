@@ -1,5 +1,5 @@
-import { createPortal } from "react-dom";
-import githubLogo from '../../../assets/githubLogo.png';
+import { createPortal } from 'react-dom'
+import githubLogo from '../../../assets/githubLogo.png'
 import './GithubAuthModal.css'
 
 interface GithubAuthModalProps {
@@ -9,40 +9,39 @@ interface GithubAuthModalProps {
     errorMessage?: string | null
 }
 
-const GithubAuthModal = ({open, onClose, authStatus, errorMessage}: GithubAuthModalProps) => {
-
+const GithubAuthModal = ({
+    open,
+    onClose,
+    authStatus,
+    errorMessage,
+}: GithubAuthModalProps) => {
     // 'idle' has no copy of its own — rendering it would read undefined below.
-    if (!open || authStatus === 'idle') return null;
-    
+    if (!open || authStatus === 'idle') return null
+
     const modalContent = {
         auth: {
-            title: "Connecting to GitHub",
+            title: 'Connecting to GitHub',
             description:
-                "Finish signing in from the GitHub popup. This window will close automatically afterwards.",
-            loadingText: "Waiting for GitHub...",
+                'Finish signing in from the GitHub popup. This window will close automatically afterwards.',
+            loadingText: 'Waiting for GitHub...',
         },
         fetch: {
-            title: "Authentication Successful",
-            description:
-                "You're connected! Fetching your repositories.",
-            loadingText: "Loading repositories...",
+            title: 'Authentication Successful',
+            description: "You're connected! Fetching your repositories.",
+            loadingText: 'Loading repositories...',
         },
         error: {
-            title: "Authentication Failed",
-            description:
-                "GitHub authentication was cancelled or unsuccessful.",
-            loadingText: "Closing...",
+            title: 'Authentication Failed',
+            description: 'GitHub authentication was cancelled or unsuccessful.',
+            loadingText: 'Closing...',
         },
     }
 
     const content = modalContent[authStatus]
-    const isError = authStatus === 'error' 
+    const isError = authStatus === 'error'
 
     return createPortal(
-        <div
-            className="modal-overlay"
-            onClick={onClose}
-        >
+        <div className="modal-overlay" onClick={onClose}>
             <div
                 className="modal-container github-auth-container"
                 onClick={(e) => e.stopPropagation()}
@@ -55,9 +54,7 @@ const GithubAuthModal = ({open, onClose, authStatus, errorMessage}: GithubAuthMo
                     />
                 </div>
 
-                <h2 className="github-auth-title">
-                    {content.title}
-                </h2>
+                <h2 className="github-auth-title">{content.title}</h2>
 
                 <p className="github-auth-description">
                     {(isError && errorMessage) || content.description}
@@ -67,9 +64,7 @@ const GithubAuthModal = ({open, onClose, authStatus, errorMessage}: GithubAuthMo
                     <div className="github-auth-loading">
                         <span className="github-auth-spinner" />
 
-                        <span>
-                            {content.loadingText}
-                        </span>
+                        <span>{content.loadingText}</span>
                     </div>
                 )}
 
@@ -83,7 +78,7 @@ const GithubAuthModal = ({open, onClose, authStatus, errorMessage}: GithubAuthMo
             </div>
         </div>,
         document.body
-    );
-};
+    )
+}
 
-export default GithubAuthModal;
+export default GithubAuthModal

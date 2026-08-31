@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import SectionItem from './section-item'
-import type { LocalSection, LocalEntry } from '../../types/editor-panel/local-state'
+import type {
+    LocalSection,
+    LocalEntry,
+} from '../../types/editor-panel/local-state'
 import { toLocalEntry } from '../../types/editor-panel/local-state'
 import type { ExtractedProject, SectionEntry } from '../../types/resume'
 import {
@@ -33,7 +36,7 @@ interface ResumeSectionProps {
     onSectionCollapse: (sectionId: string) => void
     onEntriesChanged: (sectionId: string, entries: LocalEntry[]) => void
     onEntryUpdated: (sectionId: string, entry: SectionEntry) => void
-    onRenderRequest: () => void,
+    onRenderRequest: () => void
     onImportRepos: (sectionKey: string, projects: ExtractedProject[]) => void
 }
 
@@ -46,14 +49,16 @@ const ResumeSection = ({
     onEntriesChanged,
     onEntryUpdated,
     onRenderRequest,
-    onImportRepos
+    onImportRepos,
 }: ResumeSectionProps) => {
     const [isReorderEnabled, setReorderEnabled] = useState(false)
     const [showProjectModal, setShowProjectModal] = useState(false)
     const [showGithubModal, setShowGithubModal] = useState(false)
     const [githubRepos, setGithubRepos] = useState<Repo[]>([])
     const [showGithubAuthModal, setShowGithubAuthModal] = useState(false)
-    const [githubAuthStatus, setGithubAuthStatus] = useState<'auth' | 'fetch' | 'error' | 'idle'>('idle')
+    const [githubAuthStatus, setGithubAuthStatus] = useState<
+        'auth' | 'fetch' | 'error' | 'idle'
+    >('idle')
     const [isImportingProjects, setIsImportingProjects] = useState(false)
     const [githubError, setGithubError] = useState<string | null>(null)
 
@@ -66,7 +71,10 @@ const ResumeSection = ({
     const handleEntryAdd = async () => {
         try {
             const newEntry = await addEntry(resumeId, section.id)
-            const localEntry: LocalEntry = { ...toLocalEntry(newEntry), isCollapsed: false }
+            const localEntry: LocalEntry = {
+                ...toLocalEntry(newEntry),
+                isCollapsed: false,
+            }
             onEntriesChanged(section.id, [...section.entries, localEntry])
         } catch (err) {
             console.error('[ResumeSection] addEntry failed:', err)
@@ -163,7 +171,10 @@ const ResumeSection = ({
             try {
                 await loadRepositories()
             } catch (error) {
-                console.error('[ResumeSection] Failed to list repositories:', error)
+                console.error(
+                    '[ResumeSection] Failed to list repositories:',
+                    error
+                )
                 showAuthError('Could not load your repositories.')
                 return
             }
@@ -179,7 +190,10 @@ const ResumeSection = ({
             const redirectTo = window.location.pathname + window.location.search
             authorizationUrl = await getGithubAuthorizationUrl(redirectTo)
         } catch (error) {
-            console.error('[ResumeSection] Failed to start GitHub OAuth:', error)
+            console.error(
+                '[ResumeSection] Failed to start GitHub OAuth:',
+                error
+            )
             setShowGithubAuthModal(true)
             showAuthError('Could not start GitHub sign-in.')
             return
@@ -195,7 +209,9 @@ const ResumeSection = ({
         setShowGithubAuthModal(true)
 
         if (!popup) {
-            showAuthError('The GitHub popup was blocked. Allow popups and retry.')
+            showAuthError(
+                'The GitHub popup was blocked. Allow popups and retry.'
+            )
             return
         }
 
@@ -204,7 +220,10 @@ const ResumeSection = ({
             try {
                 connected = (await getGithubStatus()).connected
             } catch (error) {
-                console.error('[ResumeSection] GitHub status check failed:', error)
+                console.error(
+                    '[ResumeSection] GitHub status check failed:',
+                    error
+                )
             }
 
             if (!connected) {
@@ -216,8 +235,13 @@ const ResumeSection = ({
             try {
                 await loadRepositories()
             } catch (error) {
-                console.error('[ResumeSection] Failed to list repositories:', error)
-                showAuthError('Connected, but your repositories could not be loaded.')
+                console.error(
+                    '[ResumeSection] Failed to list repositories:',
+                    error
+                )
+                showAuthError(
+                    'Connected, but your repositories could not be loaded.'
+                )
                 return
             }
 
@@ -239,7 +263,10 @@ const ResumeSection = ({
 
         const onMessage = (event: MessageEvent) => {
             const type = (event.data as { type?: string } | null)?.type
-            if (type === 'GITHUB_AUTH_SUCCESS' || type === 'GITHUB_AUTH_ERROR') {
+            if (
+                type === 'GITHUB_AUTH_SUCCESS' ||
+                type === 'GITHUB_AUTH_ERROR'
+            ) {
                 settle()
             }
         }
@@ -251,7 +278,9 @@ const ResumeSection = ({
     }
 
     const handleClearAllImports = () => {
-        setGithubRepos(githubRepos.map((repo) => ({ ...repo, selected: false })))
+        setGithubRepos(
+            githubRepos.map((repo) => ({ ...repo, selected: false }))
+        )
     }
 
     const handleRepoToggle = (id: number) => {
@@ -426,10 +455,13 @@ const ResumeSection = ({
                             <button
                                 className="add-section-item-button"
                                 onClick={() => {
-                                    if(section.sectionType.key === "key_projects"){
+                                    if (
+                                        section.sectionType.key ===
+                                        'key_projects'
+                                    ) {
                                         setShowProjectModal(true)
-                                        return;
-                                    }else{
+                                        return
+                                    } else {
                                         handleEntryAdd()
                                     }
                                 }}
@@ -445,8 +477,8 @@ const ResumeSection = ({
                 onClose={() => setShowProjectModal(false)}
                 onGithub={handleGithubImport}
                 onManual={() => {
-                    setShowProjectModal(false);
-                    handleEntryAdd();
+                    setShowProjectModal(false)
+                    handleEntryAdd()
                 }}
             />
             <GithubModal

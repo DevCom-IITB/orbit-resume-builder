@@ -1,5 +1,8 @@
 import os
+import shutil
+import subprocess
 import tarfile
+import tempfile
 from io import BytesIO
 
 try:
@@ -176,14 +179,82 @@ def _get_latex_container():
         )
 
 
-def compile_latex(latex: str) -> bytes:
-    """Compile LaTeX into PDF bytes using a persistent Dockerized TeX Live container."""
-    if _get_docker_client() is None:
-        raise RuntimeError(
-            "Docker client is not available. Start Docker Desktop and try again."
+LOGO_FILENAMES = ("iitb-logo.png", "iitb-logo.jpeg")
+
+
+def _logo_dir() -> str:
+    """Directory holding the logo files the templates \includegraphics."""
+    return os.path.dirname(os.path.dirname(__file__))
+
+
+def _local_pdflatex() -> str | None:
+    """Path to a pdflatex on PATH, or None. Used only as a Docker fallback."""
+    return shutil.which("pdflatex")
+
+
+def compile_latex_locally(latex: str) -> bytes:
+    """Compile with a pdflatex installed on the host.
+
+    The Dockerised TeX Live is the supported path — it pins the exact package
+    set — but requiring Docker just to preview a resume is a heavy ask for a
+    contributor who already has TeX installed, so fall back to it.
+    """
+    pdflatex = _local_pdflatex()
+    if pdflatex is None:
+        raise RuntimeError("pdflatex is not installed on this machine.")
+
+    with tempfile.TemporaryDirectory() as workdir:
+        tex_path = os.path.join(workdir, "main.tex")
+        with open(tex_path, "w", encoding="utf-8") as handle:
+            handle.write(latex)
+
+        for filename in LOGO_FILENAMES:
+            source = os.path.join(_logo_dir(), filename)
+            if os.path.exists(source):
+                shutil.copyfile(source, os.path.join(workdir, filename))
+
+        result = subprocess.run(
+            [pdflatex, "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+            cwd=workdir,
+            capture_output=True,
+            timeout=120,
         )
 
-    container = _get_latex_container()
+        pdf_path = os.path.join(workdir, "main.pdf")
+        if not os.path.exists(pdf_path):
+            logs = result.stdout.decode("utf-8", errors="replace")
+            raise RuntimeError(
+                f"Local pdflatex failed with exit code {result.returncode}: {logs[-4000:]}"
+            )
+
+        with open(pdf_path, "rb") as handle:
+            return handle.read()
+
+
+def compile_latex(latex: str) -> bytes:
+    """Compile LaTeX into PDF bytes.
+
+    Prefers the persistent Dockerised TeX Live container; falls back to a
+    pdflatex on PATH when Docker is unavailable.
+    """
+    if _get_docker_client() is None:
+        if _local_pdflatex():
+            return compile_latex_locally(latex)
+        raise RuntimeError(
+            "No LaTeX toolchain available. Either start Docker Desktop and run "
+            f"the '{LATEX_CONTAINER_NAME}' container, or install a TeX "
+            "distribution so that pdflatex is on PATH."
+        )
+
+    try:
+        container = _get_latex_container()
+    except RuntimeError:
+        # Docker is up but the render container is not. A local pdflatex still
+        # gets the user their PDF; if there is none, report the Docker problem,
+        # which is the one with actionable setup instructions.
+        if _local_pdflatex():
+            return compile_latex_locally(latex)
+        raise
 
     try:
         encoded = latex.encode("utf-8")
@@ -195,8 +266,8 @@ def compile_latex(latex: str) -> bytes:
             tar.addfile(tarinfo=info, fileobj=BytesIO(encoded))
 
             # Include logo files inside the container working directory if they exist
-            base_dir = os.path.dirname(os.path.dirname(__file__))
-            for filename in ["iitb-logo.png", "iitb-logo.jpeg"]:
+            base_dir = _logo_dir()
+            for filename in LOGO_FILENAMES:
                 logo_path = os.path.join(base_dir, filename)
                 if os.path.exists(logo_path):
                     with open(logo_path, "rb") as f:
@@ -232,7 +303,4 @@ def compile_latex(latex: str) -> bytes:
         # If compilation failed, the container is still healthy — keep it.
         raise
     except Exception as e:
-        # On unexpected errors, reset the global so the next call gets a fresh container.
-        global _latex_container
-        _latex_container = None
-        raise RuntimeError(f"Unexpected docker error: {str(e)}")
+        raise RuntimeError(f"Unexpected docker error: {e}") from e

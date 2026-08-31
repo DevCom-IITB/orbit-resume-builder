@@ -10,7 +10,10 @@ import './editor-layout.css'
 import { Pencil, ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { Resume, SectionEntry } from '../../types/resume'
-import type { LocalSection, LocalEntry } from '../../types/editor-panel/local-state'
+import type {
+    LocalSection,
+    LocalEntry,
+} from '../../types/editor-panel/local-state'
 import { toLocalSection } from '../../types/editor-panel/local-state'
 import { addEntry, updateSection } from '../../lib/api'
 import type { ExtractedProject } from '../../types/resume'
@@ -115,9 +118,7 @@ const EditorPanel = ({
                 return {
                     ...s,
                     entries: s.entries.map((e) =>
-                        e.id === updated.id
-                            ? { ...e, ...updated }
-                            : e
+                        e.id === updated.id ? { ...e, ...updated } : e
                     ),
                 }
             })
@@ -174,7 +175,10 @@ const EditorPanel = ({
                 )
                 created.push({ ...toLocalEntry(entry), isCollapsed: false })
             } catch (err) {
-                console.error('[EditorPanel] Failed to save imported project:', err)
+                console.error(
+                    '[EditorPanel] Failed to save imported project:',
+                    err
+                )
             }
         }
 
@@ -244,9 +248,13 @@ const EditorPanel = ({
                             <ResumeSection
                                 key={section.id}
                                 section={section}
-                                isSectionReorderEnabled={isSectionReorderEnabled}
+                                isSectionReorderEnabled={
+                                    isSectionReorderEnabled
+                                }
                                 resumeId={resume.id}
-                                itemLabel={getItemLabel(section.sectionType.key)}
+                                itemLabel={getItemLabel(
+                                    section.sectionType.key
+                                )}
                                 onSectionCollapse={handleSectionCollapse}
                                 onEntriesChanged={handleEntriesChanged}
                                 onEntryUpdated={handleEntryUpdated}

@@ -19,7 +19,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                     style={{ textAlign: 'center', marginTop: '20vh' }}
                 >
                     <h2>Authenticating…</h2>
-                    <p className="muted">Waiting for a secure token from REACH.</p>
+                    <p className="muted">
+                        Waiting for a secure token from REACH.
+                    </p>
                 </div>
             </div>
         )
@@ -36,9 +38,13 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                     <p className="muted">
                         Open Orbit from the REACH portal to sign in.
                     </p>
-                    <p className="muted" style={{ fontSize: 12, marginTop: 12 }}>
-                        Running locally? Set <code>VITE_DEV_TOKEN=dev:yourname</code>{' '}
-                        in <code>client/.env.local</code> with{' '}
+                    <p
+                        className="muted"
+                        style={{ fontSize: 12, marginTop: 12 }}
+                    >
+                        Running locally? Set{' '}
+                        <code>VITE_DEV_TOKEN=dev:yourname</code> in{' '}
+                        <code>client/.env.local</code> with{' '}
                         <code>DEV_AUTH_BYPASS=True</code> on the server.
                     </p>
                 </div>

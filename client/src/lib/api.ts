@@ -63,8 +63,14 @@ function mapResume(raw: ApiPayload): Resume {
     return {
         id: raw.id,
         title: raw.title,
-        template: { key: raw.template.key, displayName: raw.template.display_name },
-        visualTheme: { key: raw.visual_theme.key, displayName: raw.visual_theme.display_name },
+        template: {
+            key: raw.template.key,
+            displayName: raw.template.display_name,
+        },
+        visualTheme: {
+            key: raw.visual_theme.key,
+            displayName: raw.visual_theme.display_name,
+        },
         pages: raw.pages,
         configOverride: raw.config_override ?? {},
         isPinned: raw.is_pinned,
@@ -78,8 +84,14 @@ function mapListItem(raw: ApiPayload): ResumeListItem {
     return {
         id: raw.id,
         title: raw.title,
-        template: { key: raw.template.key, displayName: raw.template.display_name },
-        visualTheme: { key: raw.visual_theme.key, displayName: raw.visual_theme.display_name },
+        template: {
+            key: raw.template.key,
+            displayName: raw.template.display_name,
+        },
+        visualTheme: {
+            key: raw.visual_theme.key,
+            displayName: raw.visual_theme.display_name,
+        },
         isPinned: raw.is_pinned,
         createdAt: raw.created_at,
         updatedAt: raw.updated_at,
@@ -94,11 +106,13 @@ function mapTemplate(raw: ApiPayload): ResumeTemplate {
         domain: raw.domain,
         maxPages: raw.max_pages,
         templateConfig: raw.template_config ?? {},
-        availableThemes: (raw.available_themes ?? []).map((t: ApiPayload): VisualTheme => ({
-            key: t.key,
-            displayName: t.display_name,
-            compatibleFamilies: t.compatible_families ?? [],
-        })),
+        availableThemes: (raw.available_themes ?? []).map(
+            (t: ApiPayload): VisualTheme => ({
+                key: t.key,
+                displayName: t.display_name,
+                compatibleFamilies: t.compatible_families ?? [],
+            })
+        ),
     }
 }
 
@@ -114,18 +128,23 @@ export async function listTemplates(): Promise<ResumeTemplate[]> {
 export async function listThemes(family?: string): Promise<VisualTheme[]> {
     const params = family ? { family } : {}
     const res = await APIInstance.get('/api/resumes/themes/', { params })
-    return res.data.map((t: ApiPayload): VisualTheme => ({
-        key: t.key,
-        displayName: t.display_name,
-        compatibleFamilies: t.compatible_families ?? [],
-    }))
+    return res.data.map(
+        (t: ApiPayload): VisualTheme => ({
+            key: t.key,
+            displayName: t.display_name,
+            compatibleFamilies: t.compatible_families ?? [],
+        })
+    )
 }
 
 // ============================================================================
 // RESUME CRUD
 // ============================================================================
 
-export async function listResumes(): Promise<{ count: number; results: ResumeListItem[] }> {
+export async function listResumes(): Promise<{
+    count: number
+    results: ResumeListItem[]
+}> {
     const res = await APIInstance.get('/api/resumes/')
     return {
         count: res.data.count ?? 0,
@@ -146,7 +165,9 @@ export interface CreateResumePayload {
     configOverride?: Record<string, JsonValue>
 }
 
-export async function createResume(payload: CreateResumePayload): Promise<Resume> {
+export async function createResume(
+    payload: CreateResumePayload
+): Promise<Resume> {
     const res = await APIInstance.post('/api/resumes/', {
         title: payload.title,
         template_key: payload.templateKey,
@@ -165,12 +186,17 @@ export interface PatchResumePayload {
     isPinned?: boolean
 }
 
-export async function patchResume(id: string, payload: PatchResumePayload): Promise<Resume> {
+export async function patchResume(
+    id: string,
+    payload: PatchResumePayload
+): Promise<Resume> {
     const body: Record<string, unknown> = {}
     if (payload.title !== undefined) body.title = payload.title
-    if (payload.visualThemeKey !== undefined) body.visual_theme_key = payload.visualThemeKey
+    if (payload.visualThemeKey !== undefined)
+        body.visual_theme_key = payload.visualThemeKey
     if (payload.pages !== undefined) body.pages = payload.pages
-    if (payload.configOverride !== undefined) body.config_override = payload.configOverride
+    if (payload.configOverride !== undefined)
+        body.config_override = payload.configOverride
     if (payload.isPinned !== undefined) body.is_pinned = payload.isPinned
     const res = await APIInstance.patch(`/api/resumes/${id}/`, body)
     return mapResume(res.data)
@@ -189,7 +215,10 @@ export async function duplicateResume(id: string): Promise<Resume> {
 // SECTIONS
 // ============================================================================
 
-export async function addSection(resumeId: string, sectionTypeKey: string): Promise<ResumeSection> {
+export async function addSection(
+    resumeId: string,
+    sectionTypeKey: string
+): Promise<ResumeSection> {
     const res = await APIInstance.post(`/api/resumes/${resumeId}/sections/`, {
         section_type_key: sectionTypeKey,
     })
@@ -211,7 +240,10 @@ export async function updateSection(
     return mapSection(res.data)
 }
 
-export async function deleteSection(resumeId: string, sectionId: string): Promise<void> {
+export async function deleteSection(
+    resumeId: string,
+    sectionId: string
+): Promise<void> {
     await APIInstance.delete(`/api/resumes/${resumeId}/sections/${sectionId}/`)
 }
 
@@ -283,14 +315,18 @@ export interface RenderedResumeResponse {
     latexCode: string
 }
 
-export async function renderResume(resumeId: string): Promise<RenderedResumeResponse> {
+export async function renderResume(
+    resumeId: string
+): Promise<RenderedResumeResponse> {
     const res = await APIInstance.post(`/api/resumes/${resumeId}/render/`)
 
     const pdfBase64 = res.data?.pdf
     const latexCode = res.data?.latex
 
-    if (typeof pdfBase64 !== 'string') throw new Error('PDF payload missing or invalid')
-    if (typeof latexCode !== 'string') throw new Error('LaTeX payload missing or invalid')
+    if (typeof pdfBase64 !== 'string')
+        throw new Error('PDF payload missing or invalid')
+    if (typeof latexCode !== 'string')
+        throw new Error('LaTeX payload missing or invalid')
 
     const binaryString = atob(pdfBase64)
     const byteArray = new Uint8Array(binaryString.length)

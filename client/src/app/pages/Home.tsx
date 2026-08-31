@@ -31,7 +31,7 @@ function Home() {
     const [showModal, setShowModal] = useState(false)
     const [resumes, setResumes] = useState<ResumeListItem[]>([])
     // const [loading, setLoading] = useState(true)
-    const [status, setStatus] = useState<Status>("loading")
+    const [status, setStatus] = useState<Status>('loading')
     const [creating, setCreating] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -41,11 +41,11 @@ function Home() {
             try {
                 const data = await listResumes()
                 if (!cancelled) setResumes(sortResumes(data.results))
-                setStatus("success")
+                setStatus('success')
             } catch (err) {
                 console.error('[Home] Failed to load resumes:', err)
                 if (!cancelled) setError('Could not load your resumes.')
-                setStatus("error")
+                setStatus('error')
             }
         })()
         return () => {
@@ -73,7 +73,9 @@ function Home() {
             navigate(`/editor/${resume.id}`)
         } catch (err) {
             console.error('[Home] Failed to create resume:', err)
-            setError('Could not create resume. Check that the backend is running.')
+            setError(
+                'Could not create resume. Check that the backend is running.'
+            )
             setShowModal(true)
         } finally {
             setCreating(false)
@@ -153,17 +155,21 @@ function Home() {
         <div className="app">
             <div className="app__body" style={{ padding: '32px' }}>
                 <div className="app__main">
-                    {status === "loading" ? (
+                    {status === 'loading' ? (
                         <>
                             <p style={{ padding: 24 }}>Loading resumes…</p>
                         </>
-                    ) : status === "error" ? (
+                    ) : status === 'error' ? (
                         <>
-                            <p style={{ padding: 24, color: '#b91c1c' }}>{error}</p>
+                            <p style={{ padding: 24, color: '#b91c1c' }}>
+                                {error}
+                            </p>
                         </>
-                    ) : status === "success" && resumes.length === 0 ? (
+                    ) : status === 'success' && resumes.length === 0 ? (
                         <>
-                            <IntroSteps onStartMaking={() => setShowModal(true)} />
+                            <IntroSteps
+                                onStartMaking={() => setShowModal(true)}
+                            />
                         </>
                     ) : (
                         <>
@@ -174,7 +180,7 @@ function Home() {
                                 onPin={handlePin}
                                 onDuplicate={handleDuplicate}
                                 onDelete={handleDelete}
-                                />
+                            />
                         </>
                     )}
                 </div>
