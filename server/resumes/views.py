@@ -15,6 +15,7 @@ from utils.token_dec import token_required
 
 from .models import Resume, ResumeTemplate, Section, SectionEntry, TemplateSectionType, Version, VisualTheme
 from .serializers import (
+    build_resume_snapshot,
     ResumeCreateSerializer,
     ResumeDetailSerializer,
     ResumeListSerializer,
@@ -25,6 +26,11 @@ from .serializers import (
     VisualThemeSerializer,
 )
 from rag import service as rag_service
+
+
+# Patch fields whose change is worth a version snapshot. "is_pinned" is not
+# one: it does not affect the rendered document.
+VERSIONED_FIELDS = {"title", "pages", "config_override", "visual_theme_key"}
 
 
 def _get_resume_or_404(resume_id, user):
@@ -114,11 +120,16 @@ class ResumeDetail(APIView):
         serializer = ResumePatchSerializer(resume, data=request.data, partial=True)
         if serializer.is_valid():
             updated = serializer.save()
-            Version.objects.create(
-                resume=updated,
-                snapshot=ResumeDetailSerializer(updated).data,
-                created_by=request.user,
-            )
+
+            # Only snapshot changes that alter the document. Pinning is a
+            # list-ordering preference, and the editor saves the title on every
+            # blur, so versioning everything buries real history in noise.
+            if VERSIONED_FIELDS & set(request.data):
+                Version.objects.create(
+                    resume=updated,
+                    snapshot=build_resume_snapshot(updated),
+                    created_by=request.user,
+                )
             return Response(ResumeDetailSerializer(updated).data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

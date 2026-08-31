@@ -420,3 +420,60 @@ def test_deleting_an_entry_invalidates_the_latex_cache(seeded_db, api):
     )
     assert resp.status_code == 204
     assert Resume.objects.get(id=resume_id).latex_cache_valid is False
+
+
+# ---------------------------------------------------------------------------
+# Versioning
+# ---------------------------------------------------------------------------
+
+
+def test_version_snapshot_does_not_embed_prior_versions(seeded_db, api):
+    """Snapshots used to be full detail payloads, which include the version
+    list, so every save doubled the size of the next one."""
+    resume_id = create_resume(api, title="Draft").json()["id"]
+
+    sizes = []
+    for i in range(5):
+        api.patch(
+            f"/api/resumes/{resume_id}/",
+            data=json.dumps({"title": f"Draft {i}"}),
+            content_type="application/json",
+        )
+        sizes.append(len(json.dumps(api.get(f"/api/resumes/{resume_id}/").json())))
+
+    assert Version.objects.filter(resume_id=resume_id).count() == 5
+    # Linear growth, not doubling.
+    assert sizes[-1] < sizes[0] * 2
+
+    snapshot = Version.objects.filter(resume_id=resume_id).first().snapshot
+    assert "versions" not in snapshot
+    assert "sections" in snapshot
+
+
+def test_pinning_does_not_create_a_version(seeded_db, api):
+    """Pinning is a list preference; it does not change the document."""
+    resume_id = create_resume(api).json()["id"]
+
+    api.patch(
+        f"/api/resumes/{resume_id}/",
+        data=json.dumps({"is_pinned": True}),
+        content_type="application/json",
+    )
+
+    assert Version.objects.filter(resume_id=resume_id).count() == 0
+
+
+def test_the_detail_response_caps_the_version_list(seeded_db, api):
+    from resumes.serializers import MAX_VERSIONS_IN_DETAIL
+
+    resume_id = create_resume(api).json()["id"]
+    for i in range(MAX_VERSIONS_IN_DETAIL + 5):
+        api.patch(
+            f"/api/resumes/{resume_id}/",
+            data=json.dumps({"title": f"Title {i}"}),
+            content_type="application/json",
+        )
+
+    body = api.get(f"/api/resumes/{resume_id}/").json()
+    assert len(body["versions"]) == MAX_VERSIONS_IN_DETAIL
+    assert Version.objects.filter(resume_id=resume_id).count() == MAX_VERSIONS_IN_DETAIL + 5

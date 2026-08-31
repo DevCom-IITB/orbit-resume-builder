@@ -57,10 +57,57 @@ class SectionSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "section_type"]
 
 
+MAX_VERSIONS_IN_DETAIL = 20
+
+
 class VersionSerializer(serializers.ModelSerializer):
+    """Full version record, including the snapshot. For the history endpoint."""
+
     class Meta:
         model = Version
         fields = ["id", "snapshot", "created_by", "created_at"]
+
+
+class VersionSummarySerializer(serializers.ModelSerializer):
+    """Version without its snapshot.
+
+    The resume detail response lists versions, and embedding each snapshot
+    there is quadratic at best: a snapshot is itself a serialized resume, so
+    including snapshots in the response that snapshots are taken from makes
+    every save double the payload.
+    """
+
+    class Meta:
+        model = Version
+        fields = ["id", "created_by", "created_at"]
+
+
+def build_resume_snapshot(resume) -> dict:
+    """Content-only snapshot of a resume, as stored on Version.snapshot.
+
+    Deliberately excludes versions: a snapshot records what the resume said at
+    a point in time, not the history that led there.
+    """
+    sections = {}
+    for section in resume.sections.select_related("section_type").order_by("order"):
+        stdef = section.section_type
+        entries = [
+            entry.content
+            for entry in section.entries.order_by("order")
+            if entry.content is not None
+        ]
+        sections[stdef.key] = (
+            entries if stdef.allow_multiple_entries else (entries[0] if entries else None)
+        )
+
+    return {
+        "title": resume.title,
+        "template": resume.template.key,
+        "visual_theme": resume.visual_theme.key,
+        "pages": resume.pages,
+        "config_override": resume.config_override,
+        "sections": sections,
+    }
 
 
 class ResumeListSerializer(serializers.ModelSerializer):
@@ -91,7 +138,7 @@ class ResumeDetailSerializer(serializers.ModelSerializer):
     template = serializers.SerializerMethodField()
     visual_theme = serializers.SerializerMethodField()
     sections = SectionSerializer(many=True, read_only=True)
-    versions = VersionSerializer(many=True, read_only=True)
+    versions = serializers.SerializerMethodField()
 
     class Meta:
         model = Resume
@@ -114,6 +161,12 @@ class ResumeDetailSerializer(serializers.ModelSerializer):
 
     def get_visual_theme(self, obj):
         return {"key": obj.visual_theme.key, "display_name": obj.visual_theme.display_name}
+
+    def get_versions(self, obj):
+        # Newest first, capped: the detail response is fetched on every editor
+        # load and does not need a resume's entire history.
+        recent = obj.versions.order_by("-created_at")[:MAX_VERSIONS_IN_DETAIL]
+        return VersionSummarySerializer(recent, many=True).data
 
 
 class ResumeCreateSerializer(serializers.Serializer):

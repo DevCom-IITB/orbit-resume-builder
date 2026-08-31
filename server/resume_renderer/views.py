@@ -156,6 +156,7 @@ class LatexRenderView(APIView):
 
 
 @api_view(["POST"])
+@token_required
 def refine_resume_section(request, section_type):
     """
     Refine rough user input into resume-ready JSON using the LLM.
