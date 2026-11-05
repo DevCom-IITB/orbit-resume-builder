@@ -4,6 +4,7 @@ from .views import (
     EntryDetail,
     ExtractResumeTextView,
     FollowupQuestionsView,
+    RewriteBulletView,
     EntryListCreate,
     GenerateEntryView,
     RenderResumeView,
@@ -38,6 +39,10 @@ urlpatterns = [
     path(
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/followups/",
         FollowupQuestionsView.as_view(),
+    ),
+    path(
+        "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/rewrite/",
+        RewriteBulletView.as_view(),
     ),
     path(
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/generate/",

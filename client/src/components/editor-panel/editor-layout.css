@@ -1429,3 +1429,58 @@ body {
     border-color: #2344ff;
     color: #fff;
 }
+
+.bullet-review {
+    border: 1px solid #dde0e6;
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.bullet-review__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.bullet-review__row p {
+    margin: 0 0 4px;
+    font-size: 14px;
+    line-height: 1.45;
+}
+.bullet-review__flags {
+    margin: 0 0 4px;
+    padding-left: 18px;
+    color: #9a6a00;
+    font-size: 12.5px;
+}
+.bullet-review__btn,
+.bullet-review__variants button {
+    font: inherit;
+    font-size: 12.5px;
+    border: 1px solid #dde0e6;
+    background: #fff;
+    border-radius: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+    text-align: left;
+}
+.bullet-review__variants {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 13px;
+}
+.bullet-review__variants button:hover {
+    border-color: #2344ff;
+}
+.diff-added {
+    background: #dcf3e8;
+    border-radius: 3px;
+}

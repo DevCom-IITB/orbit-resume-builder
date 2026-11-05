@@ -442,6 +442,34 @@ export async function getFollowups(
     }
 }
 
+/** Up to 3 alternative wordings of one bullet. Throws LLMGenerationError when rate-limited. */
+export async function rewriteBullet(
+    resumeId: string,
+    sectionId: string,
+    entryId: string,
+    bullet: string
+): Promise<string[]> {
+    try {
+        const res = await APIInstance.post(
+            `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/rewrite/`,
+            { bullet }
+        )
+        return Array.isArray(res.data?.variants) ? res.data.variants : []
+    } catch (err: unknown) {
+        if (axios.isAxiosError(err) && err.response) {
+            const data = (err.response.data as Record<string, unknown>) || {}
+            throw new LLMGenerationError({
+                status: err.response.status,
+                error: (data.error as string) || 'unknown_error',
+                limitType: data.limit_type as '30_minute' | 'daily' | undefined,
+                message: (data.message as string) || err.message,
+                retryAfter: data.retry_after as number | undefined,
+            })
+        }
+        throw err
+    }
+}
+
 export async function generateEntry(
     resumeId: string,
     sectionId: string,

@@ -12,6 +12,8 @@ from resume_renderer.services.llm_client import LLMClient, LLMClientError
 from resume_renderer.services.llm_rate_limiter import rate_limiter
 from resume_renderer.services.prompts import (
     build_followup_prompt,
+    build_rewrite_prompt,
+    clean_rewrite_variants,
     build_resume_import_prompt,
     build_resume_prompt,
     clean_followup_questions,
@@ -1080,3 +1082,44 @@ class FollowupQuestionsView(APIView):
         except LLMClientError:
             return Response({"questions": []})
         return Response({"questions": clean_followup_questions(raw)})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class RewriteBulletView(APIView):
+    """Three alternative wordings of one bullet. Counts against the AI quota."""
+
+    @token_required
+    def post(self, request, resume_id, section_id, entry_id):
+        resume = _get_resume_or_404(resume_id, request.user)
+        section = _get_section_or_404(resume, section_id) if resume else None
+        entry = _get_entry_or_404(section, entry_id) if section else None
+        if not entry:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        bullet = (request.data.get("bullet") or "").strip()
+        if not bullet or len(bullet) > 500:
+            return Response({"error": "Send one bullet of up to 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if detect_prompt_injection(bullet):
+            return Response({"error": "invalid_resume_content"}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+        ldap_id = getattr(request.user, "username", "unknown")
+        if check_user_restriction(ldap_id) is not None:
+            return Response({"error": "account_restricted"}, status=status.HTTP_403_FORBIDDEN)
+        rate_res = rate_limiter.check_and_acquire(ldap_id)
+        if not rate_res.is_allowed:
+            return Response(
+                {
+                    "error": "llm_rate_limit_exceeded",
+                    "limit_type": rate_res.limit_type,
+                    "message": rate_res.message,
+                    "retry_after": rate_res.retry_after,
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        notes = (entry.raw_input or "")[:1500]
+        try:
+            raw = LLMClient().generate_json(build_rewrite_prompt(bullet, notes))
+        except LLMClientError as exc:
+            return Response({"error": "llm_provider_error", "message": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response({"variants": clean_rewrite_variants(raw, f"{bullet}\n{notes}")})

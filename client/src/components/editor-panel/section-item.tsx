@@ -10,6 +10,7 @@ import {
 } from '../../lib/api'
 import { GenerationFeedbackModal } from './GenerationFeedbackModal'
 import FollowupModal from './FollowupModal'
+import BulletReview from './BulletReview'
 import { guideFor } from './guided'
 import { useSortable } from '@dnd-kit/sortable'
 import { Lightbulb, Trash2, GripHorizontal, Plus, Minus } from 'lucide-react'
@@ -284,6 +285,17 @@ const SectionItem = ({
                         </div>
                     )}
                 </div>
+
+                {entry.content != null && !entry.isCollapsed && (
+                    <BulletReview
+                        resumeId={resumeId}
+                        sectionId={sectionId}
+                        entryId={entry.id}
+                        rawInput={entry.rawInput}
+                        content={entry.content}
+                        onChange={(c) => void handleUpdateContent(JSON.stringify(c))}
+                    />
+                )}
 
                 {!!contentAsString && !entry.isCollapsed && (
                     <GeneratedTextArea
