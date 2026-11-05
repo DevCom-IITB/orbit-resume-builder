@@ -1185,3 +1185,20 @@ class VersionRestore(APIView):
         version_log.restore(resume, version, request.user)
         resume.refresh_from_db()
         return Response(ResumeDetailSerializer(resume).data)
+
+
+class ExamplesView(APIView):
+    """Anonymised snippets from seniors' resumes that resemble what the student wrote."""
+
+    @token_required
+    def get(self, request, resume_id, section_id, entry_id):
+        from rag.snippets import find_examples
+
+        resume = _get_resume_or_404(resume_id, request.user)
+        section = _get_section_or_404(resume, section_id) if resume else None
+        entry = _get_entry_or_404(section, entry_id) if section else None
+        if not entry:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        query = request.query_params.get("q") or entry.raw_input or ""
+        department = (request.query_params.get("department") or "")[:128]
+        return Response({"results": find_examples(section.section_type.key, query[:1500], department)})

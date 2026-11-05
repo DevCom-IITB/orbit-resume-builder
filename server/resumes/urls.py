@@ -4,6 +4,7 @@ from .sharing import CommentResolve, ShareManage, SharedComment, SharedView
 from .views import (
     AiUsageView,
     EntryDetail,
+    ExamplesView,
     ExtractResumeTextView,
     FollowupQuestionsView,
     RewriteBulletView,
@@ -52,6 +53,10 @@ urlpatterns = [
     path(
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/rewrite/",
         RewriteBulletView.as_view(),
+    ),
+    path(
+        "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/examples/",
+        ExamplesView.as_view(),
     ),
     path(
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/generate/",
