@@ -36,6 +36,9 @@ REACH_ORIGINS = env.list(
 # Ignored unless DEBUG is on, so it can never be active in production.
 DEV_AUTH_BYPASS = DEBUG and env.bool("DEV_AUTH_BYPASS", default=False)
 
+# Run background jobs inline (tests only).
+JOBS_RUN_INLINE = env.bool("JOBS_RUN_INLINE", default=False)
+
 # Shared secret between Orbit and REACH's verify endpoint. The well-known dev
 # value is only allowed with DEBUG; in production an unset key fails closed.
 RB_SERVICE_KEY = env(

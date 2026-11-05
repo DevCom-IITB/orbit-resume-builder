@@ -259,3 +259,20 @@ class ReviewComment(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class Job(models.Model):
+    """A slow request (AI generation) run in the background and polled for its result."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="jobs")
+    kind = models.CharField(max_length=32)
+    status = models.CharField(
+        max_length=12,
+        choices=[("queued", "Queued"), ("running", "Running"), ("done", "Done")],
+        default="queued",
+    )
+    http_status = models.IntegerField(null=True, blank=True)
+    result = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)

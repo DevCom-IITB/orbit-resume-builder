@@ -173,3 +173,38 @@ def test_pin_toggle_creates_no_version(client):
     client.patch(f"/api/resumes/{resume['id']}/", {"is_pinned": True}, format="json")
 
     assert not Version.objects.filter(resume_id=resume["id"]).exists()
+
+
+# --- background generation ----------------------------------------------------
+
+
+def test_async_generation_returns_a_job_that_finishes(client, monkeypatch, settings):
+    settings.JOBS_RUN_INLINE = True
+
+    class FakeLLMClient:
+        def generate_json(self, prompt):
+            return [{"category": "Languages", "skills": ["Python"]}]
+
+    monkeypatch.setattr("resumes.views.LLMClient", FakeLLMClient)
+    monkeypatch.setattr("resumes.views.fit_bullets_in_content", lambda content, key, llm: content)
+
+    resume = _create_resume(client)
+    section = _section(resume, "technical_skills")
+    base = f"/api/resumes/{resume['id']}/sections/{section['id']}/entries/"
+    entry = client.post(base, {"raw_input": "python"}, format="json").json()
+
+    started = client.post(f"{base}{entry['id']}/generate/?async=1")
+    assert started.status_code == 202
+    job = client.get(f"/api/resumes/jobs/{started.json()['id']}/").json()
+    assert job["status"] == "done" and job["http_status"] == 200
+    assert job["data"]["generation_status"] == "done"
+
+
+def test_a_job_is_private_to_its_owner(client, settings):
+    from django.contrib.auth import get_user_model
+
+    from resumes.models import Job
+
+    other = get_user_model().objects.create_user(username="mallory", password="x")
+    job = Job.objects.create(owner=other, kind="generate")
+    assert client.get(f"/api/resumes/jobs/{job.id}/").status_code == 404

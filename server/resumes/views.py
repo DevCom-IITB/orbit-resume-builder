@@ -30,7 +30,7 @@ from resume_renderer.services.security import (
 from resume_renderer.views import _unpack_llm_response
 from utils.token_dec import token_required
 
-from . import versions as version_log
+from . import jobs, versions as version_log
 from .models import Resume, ResumeTemplate, Section, SectionEntry, TemplateSectionType, Version, VisualTheme
 from .serializers import (
     ResumeCreateSerializer,
@@ -756,6 +756,17 @@ class EntryDetail(APIView):
 class GenerateEntryView(APIView):
     @token_required
     def post(self, request, resume_id, section_id, entry_id):
+        """Generate now, or with ?async=1 start a background job and return its id (202)."""
+        if request.query_params.get("async") != "1":
+            return self._generate(request, resume_id, section_id, entry_id)
+        resume = _get_resume_or_404(resume_id, request.user)
+        section = _get_section_or_404(resume, section_id) if resume else None
+        if not (section and _get_entry_or_404(section, entry_id)):
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        job = jobs.submit(request.user, "generate", lambda: self._generate(request, resume_id, section_id, entry_id))
+        return Response(jobs.as_json(job), status=status.HTTP_202_ACCEPTED)
+
+    def _generate(self, request, resume_id, section_id, entry_id):
         resume = _get_resume_or_404(resume_id, request.user)
         if not resume:
             return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
@@ -1203,3 +1214,12 @@ class ExamplesView(APIView):
         department = (request.query_params.get("department") or "")[:128]
         key = "key_projects" if section.section_type.key == "other_projects" else section.section_type.key
         return Response({"results": find_examples(key, query[:1500], department)})
+
+
+class JobStatus(APIView):
+    @token_required
+    def get(self, request, job_id):
+        job = jobs.Job.objects.filter(id=job_id, owner=request.user).first()
+        if not job:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(jobs.as_json(job))

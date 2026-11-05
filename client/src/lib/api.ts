@@ -470,29 +470,50 @@ export async function rewriteBullet(
     }
 }
 
+const toGenerationError = (status: number, data: Record<string, unknown>, fallback: string) =>
+    new LLMGenerationError({
+        status,
+        error: (data.error as string) || 'unknown_error',
+        limitType: data.limit_type as '30_minute' | 'daily' | undefined,
+        message: (data.message as string) || fallback,
+        retryAfter: data.retry_after as number | undefined,
+        resetAt: data.reset_at as string | undefined,
+        blockedUntil: data.blocked_until as string | undefined,
+        details: data.details as string | undefined,
+    })
+
+/** Starts generation as a background job and polls it, so no request is held open for the whole model call. */
 export async function generateEntry(
     resumeId: string,
     sectionId: string,
     entryId: string
 ): Promise<SectionEntry> {
     try {
-        const res = await APIInstance.post(
-            `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/generate/`
+        const start = await APIInstance.post(
+            `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/generate/`,
+            null,
+            { params: { async: 1 } }
         )
-        return mapEntry(res.data)
+        if (start.status !== 202) return mapEntry(start.data)
+
+        const jobId = start.data.id as string
+        const deadline = Date.now() + 150_000
+        while (Date.now() < deadline) {
+            await new Promise((r) => setTimeout(r, 1000))
+            const job = (await APIInstance.get(`/api/resumes/jobs/${jobId}/`)).data
+            if (job.status !== 'done') continue
+            if (job.http_status === 200) return mapEntry(job.data)
+            throw toGenerationError(job.http_status ?? 500, job.data ?? {}, 'LLM generation failed')
+        }
+        throw new LLMGenerationError({
+            status: 504,
+            error: 'timeout',
+            message: 'This is taking longer than usual. Your text is saved; try again in a minute.',
+        })
     } catch (err: unknown) {
+        if (err instanceof LLMGenerationError) throw err
         if (axios.isAxiosError(err) && err.response) {
-            const data = (err.response.data as Record<string, unknown>) || {}
-            throw new LLMGenerationError({
-                status: err.response.status,
-                error: (data.error as string) || 'unknown_error',
-                limitType: data.limit_type as '30_minute' | 'daily' | undefined,
-                message: (data.message as string) || err.message,
-                retryAfter: data.retry_after as number | undefined,
-                resetAt: data.reset_at as string | undefined,
-                blockedUntil: data.blocked_until as string | undefined,
-                details: data.details as string | undefined,
-            })
+            throw toGenerationError(err.response.status, (err.response.data as Record<string, unknown>) || {}, err.message)
         }
         throw err
     }

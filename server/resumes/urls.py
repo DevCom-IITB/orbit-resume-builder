@@ -4,6 +4,7 @@ from .sharing import CommentResolve, ShareManage, SharedComment, SharedView
 from .views import (
     AiUsageView,
     EntryDetail,
+    JobStatus,
     ExamplesView,
     ExtractResumeTextView,
     FollowupQuestionsView,
@@ -27,6 +28,7 @@ from .views import (
 urlpatterns = [
     path("templates/", TemplateListView.as_view()),
     path("ai-usage/", AiUsageView.as_view()),
+    path("jobs/<uuid:job_id>/", JobStatus.as_view()),
     path("import/extract/", ExtractResumeTextView.as_view()),
     path("themes/", VisualThemeListView.as_view()),
     path("", ResumeListCreate.as_view()),
