@@ -32,6 +32,7 @@ import {
     type WizardData,
 } from './model'
 import { ensureResume, newSyncState, syncPart, type SyncPart, type SyncState } from './sync'
+import TemplateGallery from '../components/editor-panel/TemplateGallery'
 import './wizard.css'
 
 type StepKey =
@@ -196,6 +197,8 @@ function Wizard() {
     const [pasteText, setPasteText] = useState('')
     const [pages, setPages] = useState(1)
     const [polish, setPolish] = useState<string | null>(null)
+    const [gallery, setGallery] = useState(false)
+    const [resumeId, setResumeId] = useState<string | null>(null)
     const sync = useRef<SyncState>(newSyncState())
 
     const current = STEPS[step]
@@ -245,7 +248,8 @@ function Wizard() {
                     return
                 }
                 setBusy('Setting up your resume…')
-                await ensureResume(sync.current, data)
+                const created = await ensureResume(sync.current, data)
+                setResumeId(created.id)
                 await syncPart(sync.current, data, 'basics')
                 await syncPart(sync.current, data, 'education')
                 await refreshPreview()
@@ -660,6 +664,11 @@ function Wizard() {
                             </div>
                         </div>
                         <div className="wz-card">
+                            <strong>Look</strong>
+                            <p>Your content works in every template. Try a few and keep the one you like.</p>
+                            <button type="button" className="wz-btn" onClick={() => setGallery(true)}>Browse templates</button>
+                        </div>
+                        <div className="wz-card">
                             <strong>Optional: polish with AI</strong>
                             <p>AI rewrites your project and role lines into crisp resume bullets. It will not add facts. Your own wording stays saved either way.</p>
                             <button type="button" className="wz-btn" disabled={polish !== null} onClick={() => void polishAll()}>
@@ -716,6 +725,14 @@ function Wizard() {
                     )}
                 </section>
 
+                {gallery && resumeId && (
+                    <TemplateGallery
+                        resumeId={resumeId}
+                        currentKey=""
+                        onClose={() => setGallery(false)}
+                        onSwitched={() => void refreshPreview()}
+                    />
+                )}
                 {showPreview && (
                     <aside className="wz-preview" aria-label="Live preview">
                         <div className="wz-preview__bar">

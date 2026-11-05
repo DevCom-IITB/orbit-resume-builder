@@ -58,6 +58,8 @@ interface ResumeViewerProps {
     renderStatus: 'idle' | 'loading' | 'success' | 'error'
     isExpanded: boolean
     onToggleExpand: () => void
+    /** Used for the download file name, e.g. "Aarav Sharma - Resume". */
+    fileName?: string
 }
 
 export default function ResumeViewer({
@@ -66,7 +68,9 @@ export default function ResumeViewer({
     renderStatus,
     isExpanded,
     onToggleExpand,
+    fileName,
 }: ResumeViewerProps) {
+    const baseName = (fileName ?? 'Resume').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'Resume'
     const [fitMode, setFitMode] = useState<'width' | 'height'>('width')
     const [zoom, setZoom] = useState<number | null>(null)
 
@@ -88,7 +92,7 @@ export default function ResumeViewer({
         if (!pdfUrl) return alert('Render the resume first!')
         const link = document.createElement('a')
         link.href = pdfUrl
-        link.download = 'Resume.pdf'
+        link.download = `${baseName}.pdf`
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
@@ -110,7 +114,7 @@ export default function ResumeViewer({
         const tempUrl = URL.createObjectURL(blob)
         const link = document.createElement('a')
         link.href = tempUrl
-        link.download = 'Resume.tex'
+        link.download = `${baseName}.tex`
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)

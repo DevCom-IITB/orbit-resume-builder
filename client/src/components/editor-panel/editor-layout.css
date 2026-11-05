@@ -1710,3 +1710,60 @@ body {
     color: #111827;
     font-size: 13px;
 }
+
+.gallery-card {
+    width: 860px;
+}
+.gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+}
+.gallery-item {
+    text-align: left;
+    font: inherit;
+    border: 1px solid #dde0e6;
+    background: #fff;
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+}
+.gallery-item:hover:not(:disabled) {
+    border-color: #2344ff;
+}
+.gallery-item img {
+    width: 100%;
+    border: 1px solid #eef0f4;
+    border-radius: 4px;
+}
+.gallery-item strong {
+    font-size: 13px;
+}
+.gallery-item span {
+    font-size: 12px;
+    color: #5b6272;
+    line-height: 1.35;
+}
+.gallery-item em {
+    font-size: 11px;
+    color: #9a6a00;
+    font-style: normal;
+}
+.gallery-item.is-current {
+    border-color: #2344ff;
+    background: #eef1ff;
+    cursor: default;
+}
+.gallery-confirm {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+}
+.gallery-confirm p {
+    margin: 4px 0;
+}

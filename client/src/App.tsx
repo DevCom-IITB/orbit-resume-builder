@@ -180,6 +180,7 @@ function App() {
                     pdfUrl={pdfUrl}
                     latexCode={latexCode}
                     renderStatus={renderStatus}
+                    fileName={resume?.title}
                     isExpanded={isViewerExpanded}
                     onToggleExpand={() =>
                         setIsViewerExpanded(!isViewerExpanded)

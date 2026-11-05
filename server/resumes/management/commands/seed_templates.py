@@ -221,6 +221,69 @@ __CONTENT__
 \end{document}
 """
 
+# ---------------------------------------------------------------------------
+# Jake-derived themes. They share Jake's converters, so only the preamble (how
+# the macros look) differs.
+# ---------------------------------------------------------------------------
+_JAKE_TAIL = "__SPACING_SETUP__\\begin{document}\n\n__CONTENT__\n\n\\end{document}\n"
+assert JAKE_PREAMBLE.endswith(_JAKE_TAIL)
+_JAKE_HEAD = JAKE_PREAMBLE[: -len(_JAKE_TAIL)]
+_JAKE_TITLEFORMAT = r"""\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large\color{accent}
+}{}{0em}{}[{\color{accent}\titlerule}\vspace{-5pt}]"""
+assert _JAKE_TITLEFORMAT in _JAKE_HEAD
+
+# Plain ATS: no tables, no small caps. Entry headings are ordinary text lines
+# with \hfill, which résumé parsers read in order.
+ATS_PREAMBLE = (
+    _JAKE_HEAD.replace(
+        _JAKE_TITLEFORMAT,
+        r"""\titleformat{\section}{
+  \vspace{-4pt}\bfseries\raggedright\large
+}{}{0em}{}[{\titlerule}\vspace{-5pt}]""",
+    )
+    + r"""
+% ATS: replace the tabular headings with plain text lines
+\renewcommand{\resumeSubheading}[4]{%
+  \vspace{-2pt}\item \textbf{#1}\hfill #2\\ \textit{\small #3}\hfill \textit{\small #4}\vspace{-7pt}}
+\renewcommand{\resumeProjectHeading}[2]{%
+  \item \small #1\hfill #2\vspace{-7pt}}
+
+%-------------------------------------------
+"""
+    + _JAKE_TAIL
+)
+
+# Research / academic: serif, wider margins, small-caps headings in an accent colour.
+RESEARCH_PREAMBLE = _JAKE_HEAD.replace(
+    "left=0.5in,right=0.5in,top=0.5in,bottom=0.5in", "left=0.75in,right=0.75in,top=0.6in,bottom=0.6in"
+) + _JAKE_TAIL
+
+# Modern two-column: header across the top, then main column and a sidebar for
+# skills, coursework and achievements. One page by design (minipages do not break).
+MODERN_PREAMBLE = (
+    _JAKE_HEAD.replace(
+        _JAKE_TITLEFORMAT,
+        r"""\titleformat{\section}{
+  \vspace{-2pt}\bfseries\raggedright\large\color{accent}
+}{}{0em}{}[{\color{accent}\titlerule}\vspace{-6pt}]""",
+    )
+    + r"""__SPACING_SETUP__\begin{document}
+
+__HEADER__
+\vspace{2pt}
+\noindent
+\begin{minipage}[t]{0.655\textwidth}
+__CONTENT__
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
+__SIDEBAR__
+\end{minipage}
+
+\end{document}
+"""
+)
+
 
 SECTION_TYPES = [
     {
@@ -404,6 +467,63 @@ JAKE_STYLE_OPTIONS = {
     **DEFAULT_SPACING_CONFIG,
 }
 
+ATS_STYLE_OPTIONS = {
+    "font_default": "lmodern",
+    "font_options": ["lmodern", "times", "helvetica"],
+    "accent_default": "#000000",
+    "accent_options": ["#000000"],
+    **DEFAULT_SPACING_CONFIG,
+}
+
+RESEARCH_STYLE_OPTIONS = {
+    "font_default": "times",
+    "font_options": ["times", "palatino", "lmodern"],
+    "accent_default": "#1F3A5F",
+    "accent_options": ["#000000", "#1F3A5F", "#8B1E3F", "#0B6E4F"],
+    **DEFAULT_SPACING_CONFIG,
+}
+
+MODERN_STYLE_OPTIONS = {
+    "font_default": "lmodern",
+    "font_options": ["lmodern", "helvetica", "palatino"],
+    "accent_default": "#1F3A5F",
+    "accent_options": ["#1F3A5F", "#0B6E4F", "#8B1E3F", "#4B41C8"],
+    **DEFAULT_SPACING_CONFIG,
+}
+
+ATS_MANIFEST = list(JAKE_MANIFEST)
+
+RESEARCH_MANIFEST = [
+    ("header",                      True,  True,  0),
+    ("education",                   True,  True,  1),
+    ("key_projects",                True,  False, 2),
+    ("professional_experience",     True,  False, 3),
+    ("technical_skills",            True,  False, 4),
+    ("courses",                     True,  False, 5),
+    ("scholastic_achievements",     True,  False, 6),
+    ("other_projects",              False, False, 7),
+    ("positions_of_responsibility", False, False, 8),
+]
+
+MODERN_MANIFEST = [
+    ("header",                      True,  True,  0),
+    ("education",                   True,  True,  1),
+    ("key_projects",                True,  False, 2),
+    ("other_projects",              True,  False, 3),
+    ("professional_experience",     False, False, 4),
+    ("positions_of_responsibility", False, False, 5),
+    ("technical_skills",            True,  False, 6),
+    ("courses",                     True,  False, 7),
+    ("scholastic_achievements",     True,  False, 8),
+]
+
+NEW_TEMPLATES = [
+    # (template key, display name, family, theme key, theme name, preamble, style options, manifest, max_pages)
+    ("ats-plain-general", "Plain ATS (single column)", "ats", "ats-plain", "Plain ATS", ATS_PREAMBLE, ATS_STYLE_OPTIONS, ATS_MANIFEST, None),
+    ("research-cv-general", "Research / Academic CV", "research", "research-cv", "Research CV", RESEARCH_PREAMBLE, RESEARCH_STYLE_OPTIONS, RESEARCH_MANIFEST, None),
+    ("modern-two-column-general", "Modern two-column", "modern", "modern-two-column", "Modern two-column", MODERN_PREAMBLE, MODERN_STYLE_OPTIONS, MODERN_MANIFEST, 1),
+]
+
 
 class Command(BaseCommand):
     help = "Seed SectionTypeDefinitions, VisualThemes, ResumeTemplates, and TemplateSectionTypes"
@@ -557,12 +677,44 @@ class Command(BaseCommand):
         if created:
             created_counts["templates"] += 1
 
+        extra_templates = []
+        for key, name, family, theme_key, theme_name, preamble, style, manifest, max_pages in NEW_TEMPLATES:
+            theme, created = VisualTheme.objects.update_or_create(
+                key=theme_key,
+                defaults={
+                    "display_name": theme_name,
+                    "compatible_families": [family],
+                    "converter_set_key": theme_key,
+                    "latex_preamble": preamble,
+                },
+            )
+            if created:
+                created_counts["themes"] += 1
+            cfg = {**style}
+            validate_template_style_config(cfg)
+            template, created = ResumeTemplate.objects.update_or_create(
+                key=key,
+                defaults={
+                    "display_name": name,
+                    "family": family,
+                    "domain": "general",
+                    "max_pages": max_pages,
+                    "template_config": cfg,
+                    "is_active": True,
+                },
+            )
+            template.available_themes.add(theme)
+            if created:
+                created_counts["templates"] += 1
+            extra_templates.append((template, manifest))
+
         # 4. TemplateSectionTypes
         for template, manifest in [
             (iitb_template, IITB_MANIFEST),
             (external_template, EXTERNAL_MANIFEST),
             (awesome_template, AWESOME_MANIFEST),
             (jake_template, JAKE_MANIFEST),
+            *extra_templates,
         ]:
             for stkey, is_default, is_required, order in manifest:
                 _, created = TemplateSectionType.objects.update_or_create(

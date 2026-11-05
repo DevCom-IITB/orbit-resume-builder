@@ -66,6 +66,25 @@ CONVERTER_SETS = {
 }
 
 
+# Same LaTeX macros as Jake's (the preamble defines how they look), so these
+# themes reuse its converters.
+CONVERTER_SETS["ats-plain"] = dict(CONVERTER_SETS["jake-classic"])
+CONVERTER_SETS["modern-two-column"] = dict(CONVERTER_SETS["jake-classic"])
+CONVERTER_SETS["research-cv"] = {
+    **CONVERTER_SETS["jake-classic"],
+    "key_projects": _retitle(jake.convert_key_project, "{Projects}", "{Research and Projects}"),
+    "other_projects": _retitle(jake.convert_key_project, "{Projects}", "{Other Projects}"),
+    "professional_experience": _retitle(jake.convert_experience, "{Experience}", "{Research Experience}"),
+    "courses": _retitle(jake.convert_courses, "{Courses Undertaken}", "{Relevant Coursework}"),
+}
+
+# Sets whose preamble has a header band and a sidebar: sections named here are
+# filled into __SIDEBAR__, the header into __HEADER__, the rest into __CONTENT__.
+SPLIT_LAYOUTS = {
+    "modern-two-column": {"sidebar": {"technical_skills", "courses", "scholastic_achievements"}},
+}
+
+
 def get_converter(converter_set_key: str, section_type_key: str):
     try:
         return CONVERTER_SETS[converter_set_key][section_type_key]

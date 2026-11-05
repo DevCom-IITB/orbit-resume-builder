@@ -226,12 +226,15 @@ def assemble_resume_latex(resume) -> str:
     if resume.latex_cache_valid and resume.cached_latex and cache_marker in resume.cached_latex:
         return resume.cached_latex.removeprefix(f"{cache_marker}\n")
 
-    from resume_renderer.schemas.converter_registry import get_converter
+    from resume_renderer.schemas.converter_registry import SPLIT_LAYOUTS, get_converter
     from resume_renderer.services.styling import FONTS, build_spacing_setup, resolve_style
 
     converter_set_key = resume.visual_theme.converter_set_key
     config_override = resume.config_override or {}
     sections_latex = []
+    header_latex = ""
+    sidebar_latex = []
+    split = SPLIT_LAYOUTS.get(converter_set_key)
 
     for section in resume.sections.filter(is_visible=True).order_by("order").select_related("section_type"):
         stdef = section.section_type
@@ -265,7 +268,12 @@ def assemble_resume_latex(resume) -> str:
         except TypeError:
             section_latex = converter_fn(section_data)
 
-        sections_latex.append(section_latex)
+        if split and stdef.key == "header":
+            header_latex = section_latex
+        elif split and stdef.key in split["sidebar"]:
+            sidebar_latex.append(section_latex)
+        else:
+            sections_latex.append(section_latex)
 
     # Resolve style (never crashes — falls back to defaults for old/invalid data)
     style = resolve_style(resume)
@@ -282,6 +290,8 @@ def assemble_resume_latex(resume) -> str:
 
     values = {
         "__CONTENT__": "\n".join(sections_latex),
+        "__HEADER__": header_latex,
+        "__SIDEBAR__": "\n".join(sidebar_latex),
         "__FONT_SETUP__": font_setup,
         "__ACCENT_HEX__": accent_hex,
         "__SPACING_SETUP__": spacing_setup,
