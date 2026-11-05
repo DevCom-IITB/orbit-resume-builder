@@ -17,6 +17,7 @@ interface SectionItemProps {
     displayIndex: number
     resumeId: string
     sectionId: string
+    sectionKey?: string
     isReorderEnabled: boolean
     onToggleCollapse: (entryId: string) => void
     onEntryUpdated: (entry: import('../../types/resume').SectionEntry) => void
@@ -30,6 +31,7 @@ const SectionItem = ({
     displayIndex,
     resumeId,
     sectionId,
+    sectionKey,
     isReorderEnabled,
     onToggleCollapse,
     onEntryUpdated,
@@ -225,6 +227,7 @@ const SectionItem = ({
             >
                 <div className="section-item-inner-card">
                     <ItemTextArea
+                        sectionKey={sectionKey}
                         desc={entry.rawInput}
                         updateDesc={handleUpdateRawInput}
                         onGenerateClicked={(textVal) => {

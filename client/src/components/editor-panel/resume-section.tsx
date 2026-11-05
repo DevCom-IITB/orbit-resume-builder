@@ -361,6 +361,7 @@ const ResumeSection = ({
                                         displayIndex={index}
                                         resumeId={resumeId}
                                         sectionId={section.id}
+                                        sectionKey={section.sectionType.key}
                                         isReorderEnabled={isReorderEnabled}
                                         onToggleCollapse={
                                             handleEntryCollapseToggle

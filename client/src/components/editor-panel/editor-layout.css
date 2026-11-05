@@ -1286,3 +1286,81 @@ body {
     display: flex;
     flex-direction: column; /* Ensures children (like the iframe) can fill the space */
 }
+
+/* Guided questions and coaching */
+.guided-closed {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: #5b6272;
+    margin-bottom: 8px;
+}
+.guided-open {
+    align-self: flex-start;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #2344ff;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+}
+.guided-open-card {
+    border: 1px solid #dde0e6;
+    background: #f6f7fb;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.guided-step {
+    font-size: 12px;
+    color: #5b6272;
+}
+.guided-q {
+    font-weight: 700;
+    font-size: 14px;
+}
+.guided-open-card input {
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 10px;
+    border: 1px solid #dde0e6;
+    border-radius: 8px;
+}
+.guided-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+.guided-actions button {
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid #dde0e6;
+    background: #fff;
+    cursor: pointer;
+}
+.guided-actions button.primary {
+    background: #2344ff;
+    border-color: #2344ff;
+    color: #fff;
+}
+.dictate-button {
+    font: inherit;
+    font-size: 13px;
+    border: 1px solid #dde0e6;
+    background: #fff;
+    border-radius: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+.dictate-button[aria-pressed='true'] {
+    background: #fef2f2;
+    border-color: #b91c1c;
+    color: #b91c1c;
+}

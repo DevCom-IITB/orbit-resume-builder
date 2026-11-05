@@ -1,6 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointDensity } from '../../types/editor-panel/pointdensity'
 import { createPortal } from 'react-dom'
+import GuidedQuestions from './GuidedQuestions'
+import { guideFor } from './guided'
+
+interface SpeechRecLike {
+    lang: string
+    continuous: boolean
+    interimResults: boolean
+    onresult: (ev: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void
+    onend: () => void
+    onerror: () => void
+    start: () => void
+    stop: () => void
+}
 
 interface ItemTextAreaProps {
     desc: string
@@ -14,6 +27,7 @@ interface ItemTextAreaProps {
     ) => void
     generateStatus: 'loading' | 'success' | 'error'
     generateButtonLabel: string
+    sectionKey?: string
 }
 
 const ItemTextArea = ({
@@ -23,7 +37,9 @@ const ItemTextArea = ({
     onGenerateClicked,
     generateStatus,
     generateButtonLabel,
+    sectionKey,
 }: ItemTextAreaProps) => {
+    const guide = guideFor(sectionKey)
     const [textVal, setTextVal] = useState(desc)
 
     const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -41,6 +57,35 @@ const ItemTextArea = ({
     const [isFitToLineEnabled, setFitToLineEnabled] = useState(true)
 
     const [showFitToLineModal, setShowFitToLineModal] = useState(false)
+
+    // Voice dictation through the browser's speech recognition, where it exists.
+    const [listening, setListening] = useState(false)
+    const recognitionRef = useRef<{ stop: () => void } | null>(null)
+    const SpeechRec = (
+        window as unknown as { SpeechRecognition?: new () => SpeechRecLike; webkitSpeechRecognition?: new () => SpeechRecLike }
+    ).SpeechRecognition ??
+        (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecLike }).webkitSpeechRecognition
+
+    const toggleDictation = () => {
+        if (!SpeechRec) return
+        if (listening) {
+            recognitionRef.current?.stop()
+            return
+        }
+        const rec = new SpeechRec()
+        rec.lang = 'en-IN'
+        rec.continuous = true
+        rec.interimResults = false
+        rec.onresult = (ev) => {
+            const said = Array.from({ length: ev.results.length - ev.resultIndex }, (_, k) => ev.results[ev.resultIndex + k][0].transcript).join(' ')
+            setTextVal((prev) => (prev ? `${prev.trimEnd()} ${said.trim()}` : said.trim()))
+        }
+        rec.onend = () => setListening(false)
+        rec.onerror = () => setListening(false)
+        recognitionRef.current = rec
+        setListening(true)
+        rec.start()
+    }
 
     useEffect(() => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current)
@@ -76,6 +121,9 @@ const ItemTextArea = ({
 
     return (
         <div className="item-textarea-container">
+            {guide && textVal.trim() === '' && (
+                <GuidedQuestions guide={guide} onApply={setTextVal} />
+            )}
             <div
                 className="text-area-div"
                 style={{
@@ -95,6 +143,17 @@ const ItemTextArea = ({
             </div>
 
             <div className="qol-buttons">
+                {SpeechRec && (
+                    <button
+                        type="button"
+                        className="dictate-button"
+                        aria-pressed={listening}
+                        onClick={toggleDictation}
+                        title="Speak instead of typing"
+                    >
+                        {listening ? 'Stop dictating' : 'Dictate'}
+                    </button>
+                )}
                 <button
                     className={`fit-to-line-button ${
                         isFitToLineEnabled ? 'enabled' : 'disabled'
