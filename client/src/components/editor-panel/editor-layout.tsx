@@ -18,6 +18,9 @@ import type {
 import { toLocalSection } from '../../types/editor-panel/local-state'
 import { updateSection, addEntry } from '../../lib/api'
 import type { Project } from '../../types/editor-panel/repos'
+import { AiQuotaPill, SavedIndicator } from './EditorStatus'
+import HistoryPanel from './HistoryPanel'
+import SharePanel from './SharePanel'
 
 // Maps section_type key → short label used in "Experience 1", "Project 2" etc.
 const ITEM_LABELS: Record<string, string> = {
@@ -68,6 +71,7 @@ const EditorPanel = ({
         resume.sections.map(toLocalSection)
     )
     const [fileName, setFileName] = useState(resume.title)
+    const [panel, setPanel] = useState<'history' | 'share' | null>(null)
     const [isSectionReorderEnabled, setSectionReorderEnabled] = useState(false)
 
     // Sync title when resume prop changes (e.g., after patch)
@@ -235,7 +239,26 @@ const EditorPanel = ({
                     <ArrowLeft className="lucide-button-icon" />
                     <span>Back to Resumes</span>
                 </button>
+                <div className="editor-statusbar">
+                    <SavedIndicator />
+                    <AiQuotaPill />
+                    <button type="button" className="statusbar-btn" onClick={() => setPanel('history')}>History</button>
+                    <button type="button" className="statusbar-btn" onClick={() => setPanel('share')}>Share</button>
+                </div>
             </div>
+            {panel === 'history' && (
+                <HistoryPanel
+                    resumeId={resume.id}
+                    onClose={() => setPanel(null)}
+                    onRestored={(restored) => {
+                        setSections(restored.sections.map(toLocalSection))
+                        setFileName(restored.title)
+                        onResumeUpdate(restored)
+                        onRenderRequest()
+                    }}
+                />
+            )}
+            {panel === 'share' && <SharePanel resumeId={resume.id} onClose={() => setPanel(null)} />}
 
             <TemplateStyleBar
                 resume={resume}

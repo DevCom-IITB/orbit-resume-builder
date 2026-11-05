@@ -26,3 +26,110 @@ body {
     align-items: flex-start;
     justify-content: flex-start;
 }
+
+/* Public review page */
+.review-page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #f6f7fb;
+    font-family: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.review-page header {
+    padding: 16px 32px;
+    background: #fff;
+    border-bottom: 1px solid #dde0e6;
+}
+.review-page h1 {
+    margin: 0;
+    font-size: 22px;
+}
+.review-page header p {
+    margin: 4px 0 0;
+    color: #5b6272;
+    font-size: 13px;
+}
+.review-body {
+    flex: 1;
+    display: flex;
+    gap: 20px;
+    padding: 20px 32px;
+    min-height: 0;
+}
+.review-body iframe {
+    flex: 1;
+    border: 1px solid #dde0e6;
+    border-radius: 10px;
+    background: #fff;
+    min-height: 80vh;
+}
+.review-body aside {
+    width: 320px;
+    background: #fff;
+    border: 1px solid #dde0e6;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-self: flex-start;
+}
+.review-body aside h2 {
+    margin: 0;
+    font-size: 16px;
+}
+.review-body aside ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.review-body aside li p {
+    margin: 2px 0 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+.review-body aside form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+.review-body aside input,
+.review-body aside textarea {
+    font: inherit;
+    font-weight: 400;
+    padding: 8px 10px;
+    border: 1px solid #dde0e6;
+    border-radius: 8px;
+}
+.review-body aside button {
+    font: inherit;
+    font-weight: 700;
+    padding: 9px;
+    border-radius: 8px;
+    border: 0;
+    background: #2344ff;
+    color: #fff;
+    cursor: pointer;
+}
+.review-body aside button:disabled {
+    opacity: 0.55;
+}
+.review-body .err {
+    color: #b91c1c;
+    margin: 0;
+    font-weight: 400;
+}
+@media (max-width: 900px) {
+    .review-body {
+        flex-direction: column;
+        padding: 16px;
+    }
+    .review-body aside {
+        width: auto;
+    }
+}

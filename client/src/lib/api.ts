@@ -705,3 +705,148 @@ export async function importGithubProjects(repositories: Repo[]) {
 
     return res.data.data
 }
+
+
+// ============================================================================
+// STATUS EVENTS (autosave indicator, AI quota refresh)
+// ============================================================================
+
+const isSave = (method?: string, url?: string) =>
+    !!method &&
+    ['patch', 'delete', 'post'].includes(method.toLowerCase()) &&
+    !!url &&
+    /\/(entries|sections)\//.test(url) &&
+    !/\/(generate|followups|rewrite)\/$/.test(url)
+
+APIInstance.interceptors.request.use((cfg) => {
+    if (isSave(cfg.method, cfg.url)) window.dispatchEvent(new Event('orbit:saving'))
+    return cfg
+})
+APIInstance.interceptors.response.use(
+    (res) => {
+        if (isSave(res.config.method, res.config.url)) window.dispatchEvent(new Event('orbit:saved'))
+        if (/\/(generate|followups|rewrite)\/$/.test(res.config.url ?? '')) window.dispatchEvent(new Event('orbit:ai-used'))
+        return res
+    },
+    (err) => {
+        if (isSave(err.config?.method, err.config?.url)) window.dispatchEvent(new Event('orbit:save-failed'))
+        return Promise.reject(err)
+    }
+)
+
+// ============================================================================
+// AI QUOTA, VERSION HISTORY, SHARING
+// ============================================================================
+
+export interface AiWindow {
+    left: number
+    limit: number
+    resetsIn: number
+}
+export interface AiUsage {
+    short: AiWindow
+    daily: AiWindow
+}
+
+const mapWindow = (w: { left: number; limit: number; resets_in: number }): AiWindow => ({
+    left: w.left,
+    limit: w.limit,
+    resetsIn: w.resets_in,
+})
+
+export async function getAiUsage(): Promise<AiUsage> {
+    const res = await APIInstance.get('/api/resumes/ai-usage/')
+    return { short: mapWindow(res.data.short), daily: mapWindow(res.data.daily) }
+}
+
+export interface VersionSummary {
+    id: string
+    createdAt: string
+    title: string
+    entries: number
+    sections: number
+}
+const mapVersion = (v: { id: string; created_at: string; title: string; entries: number; sections: number }): VersionSummary => ({
+    id: v.id,
+    createdAt: v.created_at,
+    title: v.title,
+    entries: v.entries,
+    sections: v.sections,
+})
+
+export async function listVersions(resumeId: string): Promise<VersionSummary[]> {
+    const res = await APIInstance.get(`/api/resumes/${resumeId}/versions/`)
+    return res.data.results.map(mapVersion)
+}
+export async function createCheckpoint(resumeId: string): Promise<VersionSummary> {
+    const res = await APIInstance.post(`/api/resumes/${resumeId}/versions/`)
+    return mapVersion(res.data)
+}
+export async function restoreVersion(resumeId: string, versionId: string): Promise<Resume> {
+    const res = await APIInstance.post(`/api/resumes/${resumeId}/versions/${versionId}/restore/`)
+    return mapResume(res.data)
+}
+
+export interface ReviewComment {
+    id: string
+    authorName: string
+    sectionKey: string
+    text: string
+    resolved: boolean
+    createdAt: string
+}
+const mapComment = (c: { id: string; author_name: string; section_key: string; text: string; resolved: boolean; created_at: string }): ReviewComment => ({
+    id: c.id,
+    authorName: c.author_name,
+    sectionKey: c.section_key,
+    text: c.text,
+    resolved: c.resolved,
+    createdAt: c.created_at,
+})
+
+export interface ShareLinkInfo {
+    token: string
+    allowComments: boolean
+    expiresAt: string | null
+    live: boolean
+}
+const mapLink = (l: { token: string; allow_comments: boolean; expires_at: string | null; live: boolean }): ShareLinkInfo => ({
+    token: l.token,
+    allowComments: l.allow_comments,
+    expiresAt: l.expires_at,
+    live: l.live,
+})
+
+export async function getShare(resumeId: string): Promise<{ link: ShareLinkInfo | null; comments: ReviewComment[] }> {
+    const res = await APIInstance.get(`/api/resumes/${resumeId}/share/`)
+    return { link: res.data.link ? mapLink(res.data.link) : null, comments: res.data.comments.map(mapComment) }
+}
+export async function saveShare(resumeId: string, opts: { expiresInDays: number | null; allowComments: boolean }): Promise<ShareLinkInfo> {
+    const res = await APIInstance.post(`/api/resumes/${resumeId}/share/`, {
+        expires_in_days: opts.expiresInDays,
+        allow_comments: opts.allowComments,
+    })
+    return mapLink(res.data)
+}
+export async function revokeShare(resumeId: string): Promise<void> {
+    await APIInstance.delete(`/api/resumes/${resumeId}/share/`)
+}
+export async function resolveComment(resumeId: string, commentId: string, resolved: boolean): Promise<ReviewComment> {
+    const res = await APIInstance.patch(`/api/resumes/${resumeId}/comments/${commentId}/`, { resolved })
+    return mapComment(res.data)
+}
+
+/** Public: used by the review page. No sign-in. */
+export async function getShared(token: string): Promise<{ title: string; pdfUrl: string; allowComments: boolean; comments: ReviewComment[] }> {
+    const res = await APIInstance.get(`/api/shared/${token}/`, { headers: { Authorization: undefined } })
+    return {
+        title: res.data.title,
+        pdfUrl: base64ToPdfBlobUrl(res.data.pdf),
+        allowComments: res.data.allow_comments,
+        comments: res.data.comments.map(mapComment),
+    }
+}
+export async function postSharedComment(token: string, name: string, text: string): Promise<ReviewComment> {
+    const res = await APIInstance.post(`/api/shared/${token}/comments/`, { name, text }, { headers: { Authorization: undefined } })
+    return mapComment(res.data)
+}

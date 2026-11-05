@@ -64,6 +64,17 @@ chk "another user cannot read it"      404 "$(code -H "Authorization: Bearer dev
 echo "RENDER"
 chk "render compiles a PDF"            200 "$(code -X POST -H "$A" $B/api/resumes/$RID/render/)"
 
+echo "SHARING, HISTORY, AI USAGE"
+TOK=$(curl -s -X POST -H "$A" -H "$J" -d '{"expires_in_days":7}' $B/api/resumes/$RID/share/ | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+chk "share link created"               yes "$([ -n "$TOK" ] && echo yes || echo no)"
+chk "anyone with the link can read"    200 "$(code $B/api/shared/$TOK/)"
+chk "reviewer can comment"             201 "$(code -X POST -H "$J" -d '{"name":"Senior","text":"Add a number"}' $B/api/shared/$TOK/comments/)"
+chk "owner sees the comment"           1   "$(curl -s -H "$A" $B/api/resumes/$RID/share/ | python3 -c 'import json,sys;print(len(json.load(sys.stdin)["comments"]))')"
+chk "turned-off link is gone"          404 "$(curl -s -o /dev/null -X DELETE -H "$A" $B/api/resumes/$RID/share/; code $B/api/shared/$TOK/)"
+chk "version history lists"            200 "$(code -H "$A" $B/api/resumes/$RID/versions/)"
+chk "AI usage reports"                 200 "$(code -H "$A" $B/api/resumes/ai-usage/)"
+chk "file upload needs a file"         400 "$(code -X POST -H "$A" $B/api/resumes/import/extract/)"
+
 echo
 echo "  $pass passed, $fail failed"
 curl -s -X DELETE -H "$A" $B/api/resumes/$RID/ -o /dev/null
