@@ -13,7 +13,7 @@
 # Usage: bash scripts/smoke.sh
 #
 set -u
-B=http://127.0.0.1:8000
+B=${ORBIT_API:-http://127.0.0.1:8001}
 A="Authorization: Bearer dev:arnav"
 J="Content-Type: application/json"
 pass=0; fail=0

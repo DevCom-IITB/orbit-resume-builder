@@ -669,14 +669,19 @@ class EntryListCreate(APIView):
 
         max_order = section.entries.order_by("-order").values_list("order", flat=True).first()
         new_order = (max_order or -1) + 1
+        # Ready-made content (e.g. from structured fields) skips the LLM.
+        content = request.data.get("content")
 
         entry = SectionEntry.objects.create(
             section=section,
             order=new_order,
             raw_input=request.data.get("raw_input", ""),
-            content=None,
-            generation_status="pending",
+            content=content,
+            generation_status="done" if content else "pending",
         )
+        if content:
+            resume.latex_cache_valid = False
+            resume.save(update_fields=["latex_cache_valid"])
         return Response(SectionEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
 
 
