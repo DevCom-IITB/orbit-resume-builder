@@ -1,145 +1,153 @@
+"""OpenAI-compatible LLM client.
+
+The primary provider is the Hyde inference gateway (model ``hyde/glm-5.3-flash``).
+An optional second OpenAI-compatible provider (``FALLBACK_LLM_*``) is tried when
+Hyde fails. Both speak ``/chat/completions``, so one code path serves both.
+"""
+
 import json
 import logging
 import os
+
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+HYDE_BASE_URL = "https://inference.hyde.tech/v1"
+HYDE_MODEL = "hyde/glm-5.3-flash"
+
+SYSTEM_PROMPT = (
+    "You are a resume writing assistant for college students. Follow the user "
+    "prompt exactly. When JSON is requested, return valid JSON only, with no "
+    "markdown fences and no commentary."
+)
+
 
 class LLMClientError(Exception):
-    """Custom error for LLM client failures."""
-
-    pass
+    """Raised when every configured provider fails."""
 
 
-FALLBACK_MODELS = [
-    "gemini-3.5-flash-lite",
-    "gemini-flash-latest",
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-]
+class _Provider:
+    def __init__(self, name, api_key, base_url, model):
+        self.name = name
+        self.model = model
+        self.client = OpenAI(
+            api_key=api_key,
+            base_url=base_url,
+            timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "90")),
+            max_retries=1,
+        )
 
 
-class GeminiLLMClient:
+class LLMClient:
     def __init__(self):
-        # Checks GEMINI_API_KEY or GOOGLE_API_KEY from .env
-        self.api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-        self.model = os.getenv("GEMINI_MODEL") or os.getenv("GOOGLE_MODEL", "gemini-3.5-flash-lite")
+        self.providers = []
 
-        if not self.api_key:
-            raise LLMClientError(
-                "GEMINI_API_KEY (or GOOGLE_API_KEY) is missing. Add it to your .env file."
+        hyde_key = os.getenv("HYDE_INFERENCE_KEY")
+        if hyde_key:
+            self.providers.append(
+                _Provider(
+                    "hyde",
+                    hyde_key,
+                    os.getenv("HYDE_BASE_URL", HYDE_BASE_URL),
+                    os.getenv("HYDE_MODEL", HYDE_MODEL),
+                )
             )
 
-        self.client = genai.Client(api_key=self.api_key)
+        fb_key = os.getenv("FALLBACK_LLM_API_KEY")
+        fb_url = os.getenv("FALLBACK_LLM_BASE_URL")
+        fb_model = os.getenv("FALLBACK_LLM_MODEL")
+        if fb_key and fb_url and fb_model:
+            self.providers.append(_Provider("fallback", fb_key, fb_url, fb_model))
 
-    def _get_model_candidates(self):
-        candidates = [self.model]
-        for m in FALLBACK_MODELS:
-            if m not in candidates:
-                candidates.append(m)
-        return candidates
+        if not self.providers:
+            raise LLMClientError(
+                "HYDE_INFERENCE_KEY is missing. Add it to server/.env (see .env.example)."
+            )
+
+    # -- public API ---------------------------------------------------------
 
     def generate_text(self, prompt):
-        candidates = self._get_model_candidates()
-        last_error = None
-
-        for model_name in candidates:
-            try:
-                response = self.client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=0.2,
-                    ),
-                )
-
-                if not response.text:
-                    raise LLMClientError(f"Model {model_name} returned an empty response.")
-
-                return response.text.strip()
-
-            except Exception as error:
-                last_error = error
-                print(f"[LLM Error] Gemini model '{model_name}' failed: {error}", flush=True)
-                logger.warning("Gemini model %s failed: %s. Trying fallback...", model_name, error)
-                continue
-
-        print(f"[LLM Error] All Gemini models exhausted. Final error: {last_error}", flush=True)
-        raise LLMClientError(f"Gemini API call failed across all models. Last error: {str(last_error)}")
+        return self._complete(prompt, want_json=False).strip()
 
     def generate_json(self, prompt, response_schema=None):
-        candidates = self._get_model_candidates()
+        if response_schema:
+            prompt = (
+                f"{prompt}\n\nReturn JSON that matches this schema:\n"
+                f"{json.dumps(response_schema, default=str)}"
+            )
+        raw = self._complete(prompt, want_json=True)
+        try:
+            return json.loads(self._clean_json_text(raw))
+        except json.JSONDecodeError as error:
+            raise LLMClientError(f"Model returned invalid JSON: {error}\n\nRaw response:\n{raw}")
+
+    # -- internals ----------------------------------------------------------
+
+    def _complete(self, prompt, want_json):
         last_error = None
-
-        for model_name in candidates:
+        for provider in self.providers:
             try:
-                config = types.GenerateContentConfig(
-                    temperature=0.2,
-                    response_mime_type="application/json",
-                    response_schema=response_schema,
-                )
-
-                response = self.client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=config,
-                )
-
-                if not response.text:
-                    raise LLMClientError(f"Model {model_name} returned an empty response.")
-
-                cleaned_text = self._clean_json_text(response.text)
-
-                try:
-                    return json.loads(cleaned_text)
-                except json.JSONDecodeError as error:
-                    raise LLMClientError(
-                        f"Model {model_name} returned invalid JSON.\n\n"
-                        f"Raw response:\n{response.text}\n\n"
-                        f"Error:\n{str(error)}"
-                    )
-
-            except Exception as error:
+                return self._call(provider, prompt, want_json)
+            except Exception as error:  # noqa: BLE001 - any provider failure falls through
                 last_error = error
-                print(f"[LLM Error] Gemini model '{model_name}' failed: {error}", flush=True)
-                logger.warning("Gemini model %s failed: %s. Trying fallback...", model_name, error)
-                continue
+                logger.warning("LLM provider %s failed: %s", provider.name, error)
+        raise LLMClientError(f"LLM call failed on all providers. Last error: {last_error}")
 
-        print(f"[LLM Error] All Gemini models exhausted. Final error: {last_error}", flush=True)
-        raise LLMClientError(f"Gemini API call failed across all models. Last error: {str(last_error)}")
+    @staticmethod
+    def _call(provider, prompt, want_json):
+        kwargs = dict(
+            model=provider.model,
+            temperature=0.2,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+        )
+        if want_json:
+            try:
+                response = provider.client.chat.completions.create(
+                    response_format={"type": "json_object"}, **kwargs
+                )
+            except Exception as error:  # noqa: BLE001
+                # Not every gateway supports JSON mode; retry as plain text.
+                if "response_format" not in str(error) and "json" not in str(error).lower():
+                    raise
+                response = provider.client.chat.completions.create(**kwargs)
+        else:
+            response = provider.client.chat.completions.create(**kwargs)
+
+        text = response.choices[0].message.content if response.choices else None
+        if not text or not text.strip():
+            raise LLMClientError(f"{provider.name} returned an empty response.")
+        return text
 
     @staticmethod
     def _clean_json_text(text):
         text = text.strip()
 
-        # Handle fenced blocks even if Gemini adds a sentence before/after them
-        # e.g. "Here's the JSON:\n```json\n{...}\n```\nLet me know if you need changes."
+        # Fenced block, possibly with chatter around it.
         if "```" in text:
-            parts = text.split("```")
-            for part in parts:
+            for part in text.split("```"):
                 part = part.strip()
                 if part.startswith("json"):
                     part = part[len("json"):].strip()
                 if part.startswith("{") or part.startswith("["):
                     return part
 
-        # No fences: fall back to grabbing the outermost JSON object/array,
-        # in case the model added any stray preamble/trailing text.
-        start_candidates = [i for i in (text.find("{"), text.find("[")) if i != -1]
-        if start_candidates:
-            start = min(start_candidates)
-            end_char = "}" if text[start] == "{" else "]"
-            end = text.rfind(end_char)
-            if end != -1 and end > start:
+        # No fences: take the outermost JSON object/array.
+        starts = [i for i in (text.find("{"), text.find("[")) if i != -1]
+        if starts:
+            start = min(starts)
+            end = text.rfind("}" if text[start] == "{" else "]")
+            if end > start:
                 return text[start : end + 1].strip()
 
         return text
 
 
-# Backward-compatibility alias for codebase views and tests
-LLMClient = GeminiLLMClient
+# Older code and tests still import this name.
+GeminiLLMClient = LLMClient
