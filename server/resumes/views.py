@@ -30,6 +30,7 @@ from resume_renderer.services.security import (
 from resume_renderer.views import _unpack_llm_response
 from utils.token_dec import token_required
 
+from . import versions as version_log
 from .models import Resume, ResumeTemplate, Section, SectionEntry, TemplateSectionType, Version, VisualTheme
 from .serializers import (
     ResumeCreateSerializer,
@@ -674,6 +675,7 @@ class EntryListCreate(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        version_log.snapshot(resume, request.user)
         max_order = section.entries.order_by("-order").values_list("order", flat=True).first()
         new_order = (max_order or -1) + 1
         # Ready-made content (e.g. from structured fields) skips the LLM.
@@ -706,6 +708,8 @@ class EntryDetail(APIView):
         if not entry:
             return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
 
+        if "content" in request.data or "order" in request.data:
+            version_log.snapshot(resume, request.user)
         if "raw_input" in request.data:
             entry.raw_input = request.data["raw_input"]
         if "content" in request.data:
@@ -741,6 +745,7 @@ class EntryDetail(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        version_log.snapshot(resume, request.user)
         entry.delete()
         resume.latex_cache_valid = False
         resume.save(update_fields=["latex_cache_valid"])
@@ -830,6 +835,8 @@ class GenerateEntryView(APIView):
                 },
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
+
+        version_log.snapshot(resume, request.user)
 
         # Mark as generating
         entry.generation_status = "generating"
@@ -1123,3 +1130,58 @@ class RewriteBulletView(APIView):
         except LLMClientError as exc:
             return Response({"error": "llm_provider_error", "message": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
         return Response({"variants": clean_rewrite_variants(raw, f"{bullet}\n{notes}")})
+
+
+class AiUsageView(APIView):
+    """How much AI the signed-in student has left in the current windows."""
+
+    @token_required
+    def get(self, request):
+        usage = rate_limiter.get_usage(getattr(request.user, "username", "unknown"))
+        return Response(
+            {
+                "short": {
+                    "left": max(0, usage["limit_30m"] - usage["count_30m"]),
+                    "limit": usage["limit_30m"],
+                    "resets_in": usage["ttl_30m"],
+                },
+                "daily": {
+                    "left": max(0, usage["limit_daily"] - usage["count_daily"]),
+                    "limit": usage["limit_daily"],
+                    "resets_in": usage["ttl_daily"],
+                },
+            }
+        )
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class VersionList(APIView):
+    @token_required
+    def get(self, request, resume_id):
+        resume = _get_resume_or_404(resume_id, request.user)
+        if not resume:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        items = resume.versions.order_by("-created_at")[:40]
+        return Response({"results": [version_log.summarize(v) for v in items]})
+
+    @token_required
+    def post(self, request, resume_id):
+        """Save a named checkpoint right now."""
+        resume = _get_resume_or_404(resume_id, request.user)
+        if not resume:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        v = version_log.snapshot(resume, request.user, force=True)
+        return Response(version_log.summarize(v), status=status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class VersionRestore(APIView):
+    @token_required
+    def post(self, request, resume_id, version_id):
+        resume = _get_resume_or_404(resume_id, request.user)
+        version = resume.versions.filter(id=version_id).first() if resume else None
+        if not version:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        version_log.restore(resume, version, request.user)
+        resume.refresh_from_db()
+        return Response(ResumeDetailSerializer(resume).data)

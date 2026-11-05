@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    AiUsageView,
     EntryDetail,
     ExtractResumeTextView,
     FollowupQuestionsView,
@@ -16,16 +17,21 @@ from .views import (
     SectionDetail,
     SectionListCreate,
     TemplateListView,
+    VersionList,
+    VersionRestore,
     VisualThemeListView,
 )
 
 urlpatterns = [
     path("templates/", TemplateListView.as_view()),
+    path("ai-usage/", AiUsageView.as_view()),
     path("import/extract/", ExtractResumeTextView.as_view()),
     path("themes/", VisualThemeListView.as_view()),
     path("", ResumeListCreate.as_view()),
     path("<uuid:resume_id>/", ResumeDetail.as_view()),
     path("<uuid:resume_id>/duplicate/", ResumeDuplicate.as_view()),
+    path("<uuid:resume_id>/versions/", VersionList.as_view()),
+    path("<uuid:resume_id>/versions/<uuid:version_id>/restore/", VersionRestore.as_view()),
     path("<uuid:resume_id>/render/", RenderResumeView.as_view()),
     path("<uuid:resume_id>/style/", ResumeStyleView.as_view()),
     path("<uuid:resume_id>/template/", ResumeTemplateSwitchView.as_view()),

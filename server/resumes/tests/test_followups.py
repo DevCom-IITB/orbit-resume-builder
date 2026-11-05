@@ -85,3 +85,15 @@ def test_rewrite_endpoint(setup, monkeypatch):
     out = client.post(rewrite_url, {"bullet": "Built a chat app"}, format="json").json()
     assert len(out["variants"]) == 2
     assert client.post(rewrite_url, {"bullet": ""}, format="json").status_code == 400
+
+
+def test_ai_usage_reports_what_is_left(setup):
+    client, _ = setup
+    from resume_renderer.services.llm_rate_limiter import rate_limiter
+
+    rate_limiter.reset_for_user("bob")
+    before = client.get("/api/resumes/ai-usage/").json()
+    rate_limiter.check_and_acquire("bob")
+    after = client.get("/api/resumes/ai-usage/").json()
+    assert after["short"]["left"] == before["short"]["left"] - 1
+    assert after["short"]["limit"] >= after["short"]["left"] > 0
