@@ -1002,9 +1002,9 @@ def extract_resume_text(name: str, data: bytes) -> str:
 
     lower = name.lower()
     if lower.endswith(".pdf"):
-        import fitz  # PyMuPDF
+        import pymupdf
 
-        with fitz.open(stream=data, filetype="pdf") as doc:
+        with pymupdf.open(stream=data, filetype="pdf") as doc:
             return "\n".join(page.get_text() for page in doc).strip()
     if lower.endswith(".docx"):
         with zipfile.ZipFile(io.BytesIO(data)) as z:
