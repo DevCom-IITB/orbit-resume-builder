@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import EditorApp from '../App'
 import AuthGate from '../auth/AuthGate'
+import { isFromReach } from '../auth/reachMessaging'
 import Home from './pages/Home'
 import Wizard from '../wizard/Wizard'
 
@@ -11,7 +12,7 @@ function App() {
     // The REACH host frame can push us back to the resume list.
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
-            if (event.data && event.data.type === 'NAVIGATE_HOME') {
+            if (isFromReach(event) && event.data?.type === 'NAVIGATE_HOME') {
                 navigate('/home')
             }
         }

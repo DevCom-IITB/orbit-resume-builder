@@ -8,6 +8,7 @@ import React, {
 } from 'react'
 
 import { APIInstance } from '../lib/api'
+import { isFromReach, postToReach } from './reachMessaging'
 
 type AuthContextType = {
     token: string | null
@@ -40,10 +41,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     children,
 }) => {
     const [token, setTokenState] = useState<string | null>(
-        () => DEV_TOKEN || readStoredToken()
+        () => readStoredToken() || DEV_TOKEN || null
     )
     const [isResolved, setIsResolved] = useState<boolean>(() =>
-        Boolean(DEV_TOKEN || readStoredToken())
+        Boolean(readStoredToken() || DEV_TOKEN)
     )
     const pendingRefresh = useRef<((t: string | null) => void) | null>(null)
 
@@ -70,10 +71,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }, [token])
 
     useEffect(() => {
-        if (DEV_TOKEN) return
-
+        // A real token from the REACH frame always replaces the local dev token.
         const onMessage = (ev: MessageEvent) => {
-            // Expect messages from parent with shape { type: 'REACH_TOKEN', token: '...' }
+            // Only the REACH window that embeds us may hand us a token.
+            if (!isFromReach(ev)) return
             if (!ev.data || typeof ev.data !== 'object') return
             if (ev.data.type === 'REACH_TOKEN') {
                 const t = ev.data.token || null
@@ -84,12 +85,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 }
             }
             if (ev.data.type === 'REQUEST_TOKEN_ACK') {
-                window.parent.postMessage({ type: 'RB_READY' }, '*')
+                postToReach({ type: 'RB_READY' })
             }
         }
 
         window.addEventListener('message', onMessage)
-        window.parent.postMessage({ type: 'RB_READY' }, '*')
+        postToReach({ type: 'RB_READY' })
 
         // Standalone (not embedded, no stored token) — nothing will ever
         // answer, so stop showing "Authenticating…" forever.
@@ -108,12 +109,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const requestTokenFromParent = useCallback(
         (): Promise<string | null> =>
             new Promise((resolve) => {
-                if (DEV_TOKEN) {
+                // Standalone dev (not framed): the dev token is the only one there is.
+                if (DEV_TOKEN && window.parent === window) {
                     resolve(DEV_TOKEN)
                     return
                 }
                 pendingRefresh.current = resolve
-                window.parent.postMessage({ type: 'REQUEST_TOKEN' }, '*')
+                postToReach({ type: 'REQUEST_TOKEN' })
                 setTimeout(() => {
                     if (pendingRefresh.current) {
                         pendingRefresh.current = null
