@@ -8,7 +8,10 @@ interface SpeechRecLike {
     lang: string
     continuous: boolean
     interimResults: boolean
-    onresult: (ev: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void
+    onresult: (ev: {
+        resultIndex: number
+        results: ArrayLike<ArrayLike<{ transcript: string }>>
+    }) => void
     onend: () => void
     onerror: () => void
     start: () => void
@@ -61,10 +64,18 @@ const ItemTextArea = ({
     // Voice dictation through the browser's speech recognition, where it exists.
     const [listening, setListening] = useState(false)
     const recognitionRef = useRef<{ stop: () => void } | null>(null)
-    const SpeechRec = (
-        window as unknown as { SpeechRecognition?: new () => SpeechRecLike; webkitSpeechRecognition?: new () => SpeechRecLike }
-    ).SpeechRecognition ??
-        (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecLike }).webkitSpeechRecognition
+    const SpeechRec =
+        (
+            window as unknown as {
+                SpeechRecognition?: new () => SpeechRecLike
+                webkitSpeechRecognition?: new () => SpeechRecLike
+            }
+        ).SpeechRecognition ??
+        (
+            window as unknown as {
+                webkitSpeechRecognition?: new () => SpeechRecLike
+            }
+        ).webkitSpeechRecognition
 
     const toggleDictation = () => {
         if (!SpeechRec) return
@@ -77,8 +88,13 @@ const ItemTextArea = ({
         rec.continuous = true
         rec.interimResults = false
         rec.onresult = (ev) => {
-            const said = Array.from({ length: ev.results.length - ev.resultIndex }, (_, k) => ev.results[ev.resultIndex + k][0].transcript).join(' ')
-            setTextVal((prev) => (prev ? `${prev.trimEnd()} ${said.trim()}` : said.trim()))
+            const said = Array.from(
+                { length: ev.results.length - ev.resultIndex },
+                (_, k) => ev.results[ev.resultIndex + k][0].transcript
+            ).join(' ')
+            setTextVal((prev) =>
+                prev ? `${prev.trimEnd()} ${said.trim()}` : said.trim()
+            )
         }
         rec.onend = () => setListening(false)
         rec.onerror = () => setListening(false)

@@ -44,10 +44,15 @@ const SectionItem = ({
     onRenderRequest,
 }: SectionItemProps) => {
     const askedFor = useRef('')
-    const [followups, setFollowups] = useState<{ questions: string[]; text: string } | null>(null)
+    const [followups, setFollowups] = useState<{
+        questions: string[]
+        text: string
+    } | null>(null)
     const [isGenerating, setIsGenerating] = useState(false)
     const [generateError, setGenerateError] = useState(false)
-    const [feedback, setFeedback] = useState<LLMGenerationErrorPayload | null>(null)
+    const [feedback, setFeedback] = useState<LLMGenerationErrorPayload | null>(
+        null
+    )
     const [lastGeneratedInput, setLastGeneratedInput] = useState(
         entry.generationStatus === 'done' && entry.content != null
             ? entry.rawInput
@@ -70,15 +75,27 @@ const SectionItem = ({
         )
     }
 
-    const handleGenerateClick = async (textVal: string, skipFollowups = false) => {
+    const handleGenerateClick = async (
+        textVal: string,
+        skipFollowups = false
+    ) => {
         setIsGenerating(true)
         setGenerateError(false)
         try {
             // Ask up to 3 questions once per version of the notes, then write.
             const key = textVal.replace(/\s+/g, ' ').trim()
-            if (!skipFollowups && guideFor(sectionKey) && askedFor.current !== key) {
+            if (
+                !skipFollowups &&
+                guideFor(sectionKey) &&
+                askedFor.current !== key
+            ) {
                 askedFor.current = key
-                const questions = await getFollowups(resumeId, sectionId, entry.id, textVal)
+                const questions = await getFollowups(
+                    resumeId,
+                    sectionId,
+                    entry.id,
+                    textVal
+                )
                 if (questions.length > 0) {
                     setFollowups({ questions, text: textVal })
                     setIsGenerating(false)
@@ -126,7 +143,9 @@ const SectionItem = ({
                     status: errorObj.response.status || 500,
                     error: resData.error || 'generation_failed',
                     limitType: resData.limit_type,
-                    message: resData.message || 'Generation failed. Please try again.',
+                    message:
+                        resData.message ||
+                        'Generation failed. Please try again.',
                     retryAfter: resData.retry_after,
                     resetAt: resData.reset_at,
                     blockedUntil: resData.blocked_until,
@@ -136,7 +155,8 @@ const SectionItem = ({
                 setFeedback({
                     status: 500,
                     error: 'network_or_unknown',
-                    message: 'Could not connect to the generation service. Please check your network and try again.',
+                    message:
+                        'Could not connect to the generation service. Please check your network and try again.',
                 })
             }
         } finally {
@@ -257,8 +277,18 @@ const SectionItem = ({
                             lastGeneratedInput
                         )}
                     />
-                    {['key_projects', 'other_projects', 'professional_experience', 'positions_of_responsibility'].includes(sectionKey ?? '') && (
-                        <ExamplesPanel resumeId={resumeId} sectionId={sectionId} entryId={entry.id} rawInput={entry.rawInput} />
+                    {[
+                        'key_projects',
+                        'other_projects',
+                        'professional_experience',
+                        'positions_of_responsibility',
+                    ].includes(sectionKey ?? '') && (
+                        <ExamplesPanel
+                            resumeId={resumeId}
+                            sectionId={sectionId}
+                            entryId={entry.id}
+                            rawInput={entry.rawInput}
+                        />
                     )}
                     {generateError && (
                         <div className="error-message">
@@ -297,7 +327,9 @@ const SectionItem = ({
                         entryId={entry.id}
                         rawInput={entry.rawInput}
                         content={entry.content}
-                        onChange={(c) => void handleUpdateContent(JSON.stringify(c))}
+                        onChange={(c) =>
+                            void handleUpdateContent(JSON.stringify(c))
+                        }
                     />
                 )}
 
@@ -319,10 +351,16 @@ const SectionItem = ({
                     }}
                     onSubmit={(answers) => {
                         const extra = followups.questions
-                            .map((q, i) => (answers[i]?.trim() ? `${q} ${answers[i].trim()}` : ''))
+                            .map((q, i) =>
+                                answers[i]?.trim()
+                                    ? `${q} ${answers[i].trim()}`
+                                    : ''
+                            )
                             .filter(Boolean)
                             .join('\n')
-                        const text = extra ? `${followups.text.trim()}\n\nExtra details from the student:\n${extra}` : followups.text
+                        const text = extra
+                            ? `${followups.text.trim()}\n\nExtra details from the student:\n${extra}`
+                            : followups.text
                         setFollowups(null)
                         void handleGenerateClick(text, true)
                     }}

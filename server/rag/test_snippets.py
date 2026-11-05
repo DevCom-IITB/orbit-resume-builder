@@ -1,7 +1,7 @@
 import pytest
 
 from rag.models import ReferenceSnippet
-from rag.snippets import anonymise, find_examples, snippets_from_resume_text
+from rag.snippets import anonymise, find_examples
 
 
 def test_anonymise_strips_contacts_and_links():

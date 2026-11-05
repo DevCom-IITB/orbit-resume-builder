@@ -17,7 +17,7 @@ from resumes.models import (
 from resumes.management.commands.seed_templates import JAKE_PREAMBLE, JAKE_MANIFEST
 from resume_renderer.schemas.converter_registry import CONVERTER_SETS, get_converter
 from resume_renderer.services.renderer import assemble_resume_latex, compile_latex, _get_docker_client
-from resume_renderer.services.styling import FONTS, resolve_style
+from resume_renderer.services.styling import FONTS
 
 
 # ---------------------------------------------------------------------------

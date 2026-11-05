@@ -3,7 +3,7 @@
 import pytest
 from django.core.management import call_command
 
-from resumes.models import Resume, Section, SectionEntry, SectionTypeDefinition, ResumeTemplate, VisualTheme
+from resumes.models import Resume, Section, SectionEntry, SectionTypeDefinition, ResumeTemplate
 from resume_renderer.services.renderer import _get_docker_client, assemble_resume_latex, compile_latex
 
 KEYS = ["ats-plain-general", "research-cv-general", "modern-two-column-general"]

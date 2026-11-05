@@ -82,7 +82,8 @@ export interface WizardData {
 }
 
 let counter = 0
-export const uid = () => `c${Date.now().toString(36)}${(counter++).toString(36)}`
+export const uid = () =>
+    `c${Date.now().toString(36)}${(counter++).toString(36)}`
 
 export const emptyBasics = (): Basics => ({
     name: '',
@@ -109,8 +110,22 @@ export const emptyData = (): WizardData => ({
     goal: 'placement',
     basics: emptyBasics(),
     extraEdu: [
-        { id: uid(), examination: 'Class XII', university: '', institute: '', year: '', cpi: '' },
-        { id: uid(), examination: 'Class X', university: '', institute: '', year: '', cpi: '' },
+        {
+            id: uid(),
+            examination: 'Class XII',
+            university: '',
+            institute: '',
+            year: '',
+            cpi: '',
+        },
+        {
+            id: uid(),
+            examination: 'Class X',
+            university: '',
+            institute: '',
+            year: '',
+            cpi: '',
+        },
     ],
     keyProjects: [emptyProject()],
     otherProjects: [],
@@ -158,7 +173,9 @@ export function mainEducationRow(b: Basics) {
     }
 }
 
-export const educationContent = (r: Pick<EduRow, 'examination' | 'university' | 'institute' | 'year' | 'cpi'>) => ({
+export const educationContent = (
+    r: Pick<EduRow, 'examination' | 'university' | 'institute' | 'year' | 'cpi'>
+) => ({
     examination: r.examination.trim(),
     university: r.university.trim(),
     institute: r.institute.trim(),
@@ -209,7 +226,12 @@ export const projectRaw = (p: ProjectCard) =>
     ])
 
 export const porRaw = (p: PorCard) =>
-    rawInputFor([['Role', p.role], ['Organisation', p.org], ['Duration', p.duration], ['What I did', p.details]])
+    rawInputFor([
+        ['Role', p.role],
+        ['Organisation', p.org],
+        ['Duration', p.duration],
+        ['What I did', p.details],
+    ])
 
 export const experienceRaw = (e: ExpCard) =>
     rawInputFor([
@@ -231,7 +253,9 @@ export function completeness(d: WizardData): number {
         d.basics.college.trim() && d.basics.degree.trim(),
         d.basics.cpi.trim(),
         d.keyProjects.some(projectFilled),
-        d.keyProjects.some((p) => projectFilled(p) && toBullets(p.details).length >= 2),
+        d.keyProjects.some(
+            (p) => projectFilled(p) && toBullets(p.details).length >= 2
+        ),
         d.skills.some((s) => s.skills.length > 0),
         d.courses.some((c) => c.courses.length > 0),
         d.achievements.some((a) => a.text.trim()),
@@ -242,13 +266,22 @@ export function completeness(d: WizardData): number {
 
 /** The single most useful thing left to add, in plain words. */
 export function nextBestStep(d: WizardData): string {
-    if (!d.basics.name.trim() || !d.basics.email.trim()) return 'Add your name and email so recruiters can reach you.'
-    if (!d.basics.cpi.trim()) return 'Add your CPI or percentage. Campus recruiters filter on it.'
-    if (!d.keyProjects.some(projectFilled)) return 'Add one project. Even a course project counts.'
-    if (!d.keyProjects.some((p) => projectFilled(p) && toBullets(p.details).length >= 2))
+    if (!d.basics.name.trim() || !d.basics.email.trim())
+        return 'Add your name and email so recruiters can reach you.'
+    if (!d.basics.cpi.trim())
+        return 'Add your CPI or percentage. Campus recruiters filter on it.'
+    if (!d.keyProjects.some(projectFilled))
+        return 'Add one project. Even a course project counts.'
+    if (
+        !d.keyProjects.some(
+            (p) => projectFilled(p) && toBullets(p.details).length >= 2
+        )
+    )
         return 'Write at least two lines about what you did in your best project.'
-    if (!d.skills.some((s) => s.skills.length > 0)) return 'Pick the languages and tools you know.'
-    if (!d.achievements.some((a) => a.text.trim())) return 'Add a rank, scholarship or award if you have one.'
+    if (!d.skills.some((s) => s.skills.length > 0))
+        return 'Pick the languages and tools you know.'
+    if (!d.achievements.some((a) => a.text.trim()))
+        return 'Add a rank, scholarship or award if you have one.'
     if (!d.pors.some(porFilled)) return 'Add a club, team or council role.'
     return 'Looking good. Review it and download.'
 }

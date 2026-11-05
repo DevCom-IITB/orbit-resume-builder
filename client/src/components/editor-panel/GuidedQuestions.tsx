@@ -20,8 +20,13 @@ export default function GuidedQuestions({ guide, onApply }: Props) {
                 <span className="guided-example">
                     <strong>Example:</strong> {guide.example}
                 </span>
-                <button type="button" className="guided-open" onClick={() => setOpen(true)}>
-                    Not sure what to write? Answer {guide.questions.length} quick questions
+                <button
+                    type="button"
+                    className="guided-open"
+                    onClick={() => setOpen(true)}
+                >
+                    Not sure what to write? Answer {guide.questions.length}{' '}
+                    quick questions
                 </button>
             </div>
         )
@@ -38,7 +43,11 @@ export default function GuidedQuestions({ guide, onApply }: Props) {
     const next = () => (last ? finish(answers) : setI(i + 1))
 
     return (
-        <div className="guided-open-card" role="group" aria-label="Guided questions">
+        <div
+            className="guided-open-card"
+            role="group"
+            aria-label="Guided questions"
+        >
             <div className="guided-step">
                 Question {i + 1} of {guide.questions.length}
             </div>
@@ -63,7 +72,10 @@ export default function GuidedQuestions({ guide, onApply }: Props) {
                 }}
             />
             <div className="guided-actions">
-                <button type="button" onClick={() => (i === 0 ? setOpen(false) : setI(i - 1))}>
+                <button
+                    type="button"
+                    onClick={() => (i === 0 ? setOpen(false) : setI(i - 1))}
+                >
                     {i === 0 ? 'Close' : 'Back'}
                 </button>
                 <button type="button" onClick={next}>

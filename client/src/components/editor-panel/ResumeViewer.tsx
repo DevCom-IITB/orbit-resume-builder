@@ -70,7 +70,11 @@ export default function ResumeViewer({
     onToggleExpand,
     fileName,
 }: ResumeViewerProps) {
-    const baseName = (fileName ?? 'Resume').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'Resume'
+    const baseName =
+        (fileName ?? 'Resume')
+            .replace(/[^\w\- ]+/g, '')
+            .trim()
+            .replace(/\s+/g, '_') || 'Resume'
     const [fitMode, setFitMode] = useState<'width' | 'height'>('width')
     const [zoom, setZoom] = useState<number | null>(null)
 

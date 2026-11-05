@@ -71,14 +71,16 @@ function Home() {
                 importContent: prefs.importContent,
             })
             navigate(`/editor/${resume.id}`)
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('[Home] Failed to create resume:', err)
-            if (err?.response?.data) {
-                console.error('[Home] Actual backend error details:', err.response.data)
-            }
+            const body = (
+                err as {
+                    response?: { data?: { message?: string; error?: string } }
+                }
+            )?.response?.data
             const backendMsg =
-                err?.response?.data?.message ||
-                err?.response?.data?.error ||
+                body?.message ||
+                body?.error ||
                 'Could not create resume. Check that the backend is running.'
             setError(backendMsg)
             setShowModal(true)

@@ -8,9 +8,11 @@ const BLURB: Record<string, string> = {
     'external-standard': 'The same layout for applications outside campus.',
     'jake-general': 'Clean and compact. The most popular tech resume layout.',
     'awesome-cv-general': 'Colourful headings with a modern feel.',
-    'ats-plain-general': 'No tables or fancy fonts. Safest for online application systems.',
+    'ats-plain-general':
+        'No tables or fancy fonts. Safest for online application systems.',
     'research-cv-general': 'Serif and roomy. For research and higher studies.',
-    'modern-two-column-general': 'Skills and coursework in a side column. One page only.',
+    'modern-two-column-general':
+        'Skills and coursework in a side column. One page only.',
 }
 
 interface Props {
@@ -21,25 +23,44 @@ interface Props {
     onSwitched: () => void
 }
 
-export default function TemplateGallery({ resumeId, currentKey, onClose, onSwitched }: Props) {
+export default function TemplateGallery({
+    resumeId,
+    currentKey,
+    onClose,
+    onSwitched,
+}: Props) {
     const [templates, setTemplates] = useState<ResumeTemplate[] | null>(null)
-    const [confirm, setConfirm] = useState<{ key: string; notes: string[] } | null>(null)
+    const [confirm, setConfirm] = useState<{
+        key: string
+        notes: string[]
+    } | null>(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
-        listTemplates().then(setTemplates).catch(() => setError('Could not load templates.'))
+        listTemplates()
+            .then(setTemplates)
+            .catch(() => setError('Could not load templates.'))
     }, [])
 
     const choose = async (key: string) => {
         setError(null)
         setBusy(true)
         try {
-            const plan = await switchTemplate(resumeId, { templateKey: key, dryRun: true })
+            const plan = await switchTemplate(resumeId, {
+                templateKey: key,
+                dryRun: true,
+            })
             const notes: string[] = []
             if ('plan' in plan) {
-                if (plan.plan.willHide.length) notes.push(`Hidden in this template (your text is kept): ${plan.plan.willHide.join(', ')}.`)
-                if (plan.plan.willAddEmpty.length) notes.push(`New empty sections: ${plan.plan.willAddEmpty.join(', ')}.`)
+                if (plan.plan.willHide.length)
+                    notes.push(
+                        `Hidden in this template (your text is kept): ${plan.plan.willHide.join(', ')}.`
+                    )
+                if (plan.plan.willAddEmpty.length)
+                    notes.push(
+                        `New empty sections: ${plan.plan.willAddEmpty.join(', ')}.`
+                    )
             }
             setConfirm({ key, notes })
         } catch {
@@ -64,25 +85,62 @@ export default function TemplateGallery({ resumeId, currentKey, onClose, onSwitc
     }
 
     return createPortal(
-        <div className="pop-overlay" role="dialog" aria-modal="true" aria-labelledby="tpl-title" onClick={onClose}>
-            <div className="pop-card gallery-card" onClick={(e) => e.stopPropagation()}>
+        <div
+            className="pop-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tpl-title"
+            onClick={onClose}
+        >
+            <div
+                className="pop-card gallery-card"
+                onClick={(e) => e.stopPropagation()}
+            >
                 <div className="pop-head">
                     <h2 id="tpl-title">Choose a look</h2>
-                    <button type="button" className="pop-x" onClick={onClose} aria-label="Close">×</button>
+                    <button
+                        type="button"
+                        className="pop-x"
+                        onClick={onClose}
+                        aria-label="Close"
+                    >
+                        ×
+                    </button>
                 </div>
-                <p className="pop-note">Your content stays the same. Only the design changes. Previews use sample text.</p>
+                <p className="pop-note">
+                    Your content stays the same. Only the design changes.
+                    Previews use sample text.
+                </p>
                 {error && <p className="pop-error">{error}</p>}
                 {confirm && (
                     <div className="gallery-confirm">
-                        <strong>Switch to {templates?.find((t) => t.key === confirm.key)?.displayName}?</strong>
+                        <strong>
+                            Switch to{' '}
+                            {
+                                templates?.find((t) => t.key === confirm.key)
+                                    ?.displayName
+                            }
+                            ?
+                        </strong>
                         {confirm.notes.map((n) => (
                             <p key={n}>{n}</p>
                         ))}
                         <div className="pop-row">
-                            <button type="button" className="pop-btn pop-btn--primary" disabled={busy} onClick={() => void apply()}>
+                            <button
+                                type="button"
+                                className="pop-btn pop-btn--primary"
+                                disabled={busy}
+                                onClick={() => void apply()}
+                            >
                                 {busy ? 'Switching…' : 'Switch'}
                             </button>
-                            <button type="button" className="pop-btn" onClick={() => setConfirm(null)}>Cancel</button>
+                            <button
+                                type="button"
+                                className="pop-btn"
+                                onClick={() => setConfirm(null)}
+                            >
+                                Cancel
+                            </button>
                         </div>
                     </div>
                 )}
@@ -95,8 +153,15 @@ export default function TemplateGallery({ resumeId, currentKey, onClose, onSwitc
                             disabled={busy || t.key === currentKey}
                             onClick={() => void choose(t.key)}
                         >
-                            <img src={`/templates/${t.key}.png`} alt={`${t.displayName} preview`} loading="lazy" />
-                            <strong>{t.displayName}{t.key === currentKey ? ' (current)' : ''}</strong>
+                            <img
+                                src={`/templates/${t.key}.png`}
+                                alt={`${t.displayName} preview`}
+                                loading="lazy"
+                            />
+                            <strong>
+                                {t.displayName}
+                                {t.key === currentKey ? ' (current)' : ''}
+                            </strong>
                             <span>{BLURB[t.key] ?? ''}</span>
                             {t.maxPages === 1 && <em>One page only</em>}
                         </button>

@@ -1,6 +1,5 @@
 import base64
 
-import jsonschema as jsonschema_lib
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status
@@ -873,13 +872,13 @@ class GenerateEntryView(APIView):
                     )
                     retrieved_context = rag_result.get("retrieved_context")
                     if retrieved_context:
-                        print(f"\n==================== [RAG RETRIEVAL PIPELINE] ====================")
+                        print("\n==================== [RAG RETRIEVAL PIPELINE] ====================")
                         print(f"Query/Input: {repr(entry.raw_input[:100])}...")
                         print(f"Retrieved {len(retrieved_context)} context chunks for LLM Generation:")
                         for idx, ctx in enumerate(retrieved_context):
                             print(f"  * Chunk #{idx+1} | Score: {ctx.get('score')} | Section: {ctx.get('section_key')} | Title: {ctx.get('entry_title')}")
                             print(f"    Content: {repr(ctx.get('chunk')[:150])}...")
-                        print(f"==================================================================\n")
+                        print("==================================================================\n")
                 except Exception as rag_exc:
                     # Don't crash generation if retrieval fails — proceed without context.
                     print(f"[WARN] RAG retrieval failed: {rag_exc}")

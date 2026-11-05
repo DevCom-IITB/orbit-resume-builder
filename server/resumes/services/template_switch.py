@@ -6,8 +6,6 @@ from typing import Any, List
 from resumes.models import Resume, ResumeTemplate, Section, SectionEntry, TemplateSectionType, VisualTheme
 from resume_renderer.services.renderer import assemble_resume_latex, compile_latex
 from resume_renderer.services.styling import (
-    _validate_contrast,
-    _validate_hex,
     get_style_options,
     resolve_style,
 )

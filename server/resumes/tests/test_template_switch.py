@@ -2,18 +2,15 @@
 Tests for template font sets, template list endpoint, and template switch endpoint.
 """
 import copy
-import json
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from rest_framework.test import APIClient
 
-from resumes.models import Resume, ResumeTemplate, Section, SectionEntry, VisualTheme
+from resumes.models import Resume, ResumeTemplate, Section, SectionEntry
 from resumes.services.template_switch import plan_switch, apply_switch
 from resume_renderer.services.styling import (
-    DEFAULT_FONT,
     FONTS,
-    FONT_LABELS,
     validate_template_style_config,
     validate_style_patch,
     resolve_style,

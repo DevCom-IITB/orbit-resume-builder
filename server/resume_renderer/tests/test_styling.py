@@ -13,7 +13,6 @@ from resume_renderer.services.styling import (
     DEFAULT_WORD_SPACING,
     DEFAULT_SPACING_OPTIONS,
     FONTS,
-    FONT_LABELS,
     _contrast_ratio_vs_white,
     _validate_hex,
     apply_style,
@@ -22,7 +21,6 @@ from resume_renderer.services.styling import (
     parse_spacing,
     resolve_style,
     validate_style_patch,
-    validate_template_style_config,
 )
 from resume_renderer.services.renderer import (
     assemble_resume_latex,
@@ -586,7 +584,8 @@ def test_compile_cache_prevents_duplicate_docker_calls(monkeypatch):
             pass
 
         def get_archive(self, path):
-            import tarfile, io
+            import tarfile
+            import io
             buf = io.BytesIO()
             with tarfile.open(fileobj=buf, mode="w") as t:
                 pdf_data = b"%PDF-1.4 stub"
@@ -614,7 +613,7 @@ def test_compile_cache_prevents_duplicate_docker_calls(monkeypatch):
     initial_calls = call_count["n"]
     assert initial_calls > 0
     # Third compile with same latex
-    pdf3 = compile_latex(latex)
+    compile_latex(latex)
     assert call_count["n"] == initial_calls
 
 
@@ -635,7 +634,8 @@ def test_compile_latex_uses_unique_workdirs(monkeypatch):
             pass
 
         def get_archive(self, path):
-            import tarfile, io
+            import tarfile
+            import io
             buf = io.BytesIO()
             with tarfile.open(fileobj=buf, mode="w") as t:
                 pdf_data = b"%PDF-1.4 stub"

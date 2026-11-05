@@ -5,10 +5,7 @@ from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 
 from resumes.models import (
-    Resume,
     ResumeTemplate,
-    Section,
-    SectionEntry,
     SectionTypeDefinition,
     TemplateSectionType,
     VisualTheme,

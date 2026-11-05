@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getAiUsage, type AiUsage } from '../../lib/api'
 
-const mins = (s: number) => (s >= 90 ? `${Math.ceil(s / 60)} min` : `${Math.max(1, s)} s`)
+const mins = (s: number) =>
+    s >= 90 ? `${Math.ceil(s / 60)} min` : `${Math.max(1, s)} s`
 
 /** "AI left: 17 of 20". Counts down to the reset when the allowance runs out. */
 export function AiQuotaPill() {
@@ -9,7 +10,9 @@ export function AiQuotaPill() {
     const [tick, setTick] = useState(0)
 
     const load = useCallback(() => {
-        getAiUsage().then(setUsage).catch(() => setUsage(null))
+        getAiUsage()
+            .then(setUsage)
+            .catch(() => setUsage(null))
     }, [])
 
     useEffect(() => {
@@ -36,8 +39,13 @@ export function AiQuotaPill() {
         }, 0)
     }
     return (
-        <span className={`status-pill${out ? ' status-pill--out' : ''}`} title="AI calls you can make right now. Writing by hand never uses any.">
-            {out ? `AI is resting. Back in ${mins(remaining)}` : `AI left: ${usage.short.left} of ${usage.short.limit}`}
+        <span
+            className={`status-pill${out ? ' status-pill--out' : ''}`}
+            title="AI calls you can make right now. Writing by hand never uses any."
+        >
+            {out
+                ? `AI is resting. Back in ${mins(remaining)}`
+                : `AI left: ${usage.short.left} of ${usage.short.limit}`}
         </span>
     )
 }
@@ -60,7 +68,11 @@ export function SavedIndicator() {
     }, [])
     return (
         <span className={`status-saved status-saved--${state}`} role="status">
-            {state === 'saving' ? 'Saving…' : state === 'failed' ? 'Could not save. Check your connection.' : 'All changes saved'}
+            {state === 'saving'
+                ? 'Saving…'
+                : state === 'failed'
+                  ? 'Could not save. Check your connection.'
+                  : 'All changes saved'}
         </span>
     )
 }

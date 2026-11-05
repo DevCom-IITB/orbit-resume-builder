@@ -45,7 +45,12 @@ export default function SharePanel({ resumeId, onClose }: Props) {
     const save = async () => {
         setError(null)
         try {
-            setLink(await saveShare(resumeId, { expiresInDays: days, allowComments: allow }))
+            setLink(
+                await saveShare(resumeId, {
+                    expiresInDays: days,
+                    allowComments: allow,
+                })
+            )
         } catch {
             setError('Could not save the link.')
         }
@@ -62,14 +67,29 @@ export default function SharePanel({ resumeId, onClose }: Props) {
     }
 
     return createPortal(
-        <div className="pop-overlay" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={onClose}>
+        <div
+            className="pop-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-title"
+            onClick={onClose}
+        >
             <div className="pop-card" onClick={(e) => e.stopPropagation()}>
                 <div className="pop-head">
                     <h2 id="share-title">Share for review</h2>
-                    <button type="button" className="pop-x" onClick={onClose} aria-label="Close">×</button>
+                    <button
+                        type="button"
+                        className="pop-x"
+                        onClick={onClose}
+                        aria-label="Close"
+                    >
+                        ×
+                    </button>
                 </div>
                 <p className="pop-note">
-                    Anyone with the link can read this resume, including your email and phone. Share it only with people you trust, and turn it off when you are done.
+                    Anyone with the link can read this resume, including your
+                    email and phone. Share it only with people you trust, and
+                    turn it off when you are done.
                 </p>
                 {!loaded ? (
                     <p>Loading…</p>
@@ -78,18 +98,41 @@ export default function SharePanel({ resumeId, onClose }: Props) {
                         <div className="pop-row">
                             <label>
                                 Link expires
-                                <select value={days ?? ''} onChange={(e) => setDays(e.target.value === '' ? null : Number(e.target.value))}>
+                                <select
+                                    value={days ?? ''}
+                                    onChange={(e) =>
+                                        setDays(
+                                            e.target.value === ''
+                                                ? null
+                                                : Number(e.target.value)
+                                        )
+                                    }
+                                >
                                     {EXPIRY.map((o) => (
-                                        <option key={o.label} value={o.value ?? ''}>{o.label}</option>
+                                        <option
+                                            key={o.label}
+                                            value={o.value ?? ''}
+                                        >
+                                            {o.label}
+                                        </option>
                                     ))}
                                 </select>
                             </label>
                             <label className="pop-check">
-                                <input type="checkbox" checked={allow} onChange={(e) => setAllow(e.target.checked)} /> Reviewers can comment
+                                <input
+                                    type="checkbox"
+                                    checked={allow}
+                                    onChange={(e) => setAllow(e.target.checked)}
+                                />{' '}
+                                Reviewers can comment
                             </label>
                         </div>
                         <div className="pop-row">
-                            <button type="button" className="pop-btn pop-btn--primary" onClick={() => void save()}>
+                            <button
+                                type="button"
+                                className="pop-btn pop-btn--primary"
+                                onClick={() => void save()}
+                            >
                                 {link ? 'Update link' : 'Create link'}
                             </button>
                             {link && (
@@ -107,16 +150,34 @@ export default function SharePanel({ resumeId, onClose }: Props) {
                         </div>
                         {link && (
                             <div className="pop-linkbox">
-                                <input readOnly value={url} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
-                                <button type="button" className="pop-btn" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</button>
+                                <input
+                                    readOnly
+                                    value={url}
+                                    aria-label="Share link"
+                                    onFocus={(e) => e.currentTarget.select()}
+                                />
+                                <button
+                                    type="button"
+                                    className="pop-btn"
+                                    onClick={() => void copy()}
+                                >
+                                    {copied ? 'Copied' : 'Copy'}
+                                </button>
                             </div>
                         )}
                         {error && <p className="pop-error">{error}</p>}
-                        <h3 className="pop-sub">Comments ({comments.length})</h3>
+                        <h3 className="pop-sub">
+                            Comments ({comments.length})
+                        </h3>
                         <ul className="pop-list">
                             {comments.length === 0 && <li>No comments yet.</li>}
                             {comments.map((c) => (
-                                <li key={c.id} className={c.resolved ? 'is-resolved' : undefined}>
+                                <li
+                                    key={c.id}
+                                    className={
+                                        c.resolved ? 'is-resolved' : undefined
+                                    }
+                                >
                                     <div>
                                         <strong>{c.authorName}</strong>
                                         <span>{c.text}</span>
@@ -125,8 +186,16 @@ export default function SharePanel({ resumeId, onClose }: Props) {
                                         type="button"
                                         className="pop-btn"
                                         onClick={async () => {
-                                            const next = await resolveComment(resumeId, c.id, !c.resolved)
-                                            setComments((cur) => cur.map((x) => (x.id === c.id ? next : x)))
+                                            const next = await resolveComment(
+                                                resumeId,
+                                                c.id,
+                                                !c.resolved
+                                            )
+                                            setComments((cur) =>
+                                                cur.map((x) =>
+                                                    x.id === c.id ? next : x
+                                                )
+                                            )
                                         }}
                                     >
                                         {c.resolved ? 'Reopen' : 'Done'}

@@ -41,7 +41,13 @@ const Modal = styled.div`
     flex-direction: column;
     gap: 16px;
     animation: ${slideUp} 0.22s ease;
-    font-family: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family:
+        'Lato',
+        -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        Roboto,
+        sans-serif;
     max-height: calc(100vh - 48px);
     overflow-y: auto;
     scrollbar-width: none;
@@ -66,7 +72,6 @@ const ModalHeaderTitle = styled.h2`
     margin: 0;
     font-family: 'Lato', sans-serif;
 `
-
 
 // ── Creation Mode Selector ───────────────────────────────────────────────────
 
@@ -187,7 +192,6 @@ const TextArea = styled.textarea`
     }
 `
 
-
 const ErrorAlert = styled.div`
     background: #fef2f2;
     border: 1px solid #fecaca;
@@ -268,7 +272,9 @@ export default function ResumePreferencesModal({
     onCreate,
     isSubmitting = false,
 }: Props) {
-    const [creationMode, setCreationMode] = useState<'blank' | 'import'>('blank')
+    const [creationMode, setCreationMode] = useState<'blank' | 'import'>(
+        'blank'
+    )
     const [fileName, setFileName] = useState('')
     const [importContent, setImportContent] = useState('')
     const [resumeType, setResumeType] = useState('iitb')
@@ -294,7 +300,9 @@ export default function ResumePreferencesModal({
     const handleCreate = async () => {
         if (!fileName.trim() || isSubmitting) return
         if (creationMode === 'import' && !importContent.trim()) {
-            setLocalError('Please paste your existing resume content before importing.')
+            setLocalError(
+                'Please paste your existing resume content before importing.'
+            )
             return
         }
 
@@ -313,28 +321,38 @@ export default function ResumePreferencesModal({
                 visualThemeKey,
                 pages,
                 configOverride,
-                importContent: creationMode === 'import' ? importContent.trim() : undefined,
+                importContent:
+                    creationMode === 'import'
+                        ? importContent.trim()
+                        : undefined,
             })
             handleClose()
-        } catch (err: any) {
-            console.error('[ResumePreferencesModal] Error creating resume:', err)
-            if (err?.response?.data) {
-                console.error('[ResumePreferencesModal] Actual backend error:', err.response.data)
+        } catch (err: unknown) {
+            console.error(
+                '[ResumePreferencesModal] Error creating resume:',
+                err
+            )
+            const failure = err as {
+                response?: { data?: unknown }
+                message?: string
             }
-            const data = err?.response?.data
+            const data = failure?.response?.data as
+                | Record<string, unknown>
+                | string
+                | undefined
             let msg = ''
             if (typeof data === 'string') {
                 msg = data
             } else if (data && typeof data === 'object') {
                 msg =
-                    data.message ||
-                    data.detail ||
+                    (typeof data.message === 'string' ? data.message : '') ||
+                    (typeof data.detail === 'string' ? data.detail : '') ||
                     (typeof data.error === 'string' ? data.error : '') ||
                     Object.values(data).flat().join(' ') ||
                     ''
             }
             if (!msg) {
-                msg = err?.message || 'Could not create resume.'
+                msg = failure?.message || 'Could not create resume.'
             }
             setLocalError(msg)
         }
@@ -371,7 +389,8 @@ export default function ResumePreferencesModal({
                             Start with an Empty Resume
                         </ModeTitle>
                         <ModeDescription>
-                            Initialize with blank sections and build your resume manually.
+                            Initialize with blank sections and build your resume
+                            manually.
                         </ModeDescription>
                     </ModeCard>
 
@@ -388,7 +407,8 @@ export default function ResumePreferencesModal({
                             Import Existing Content
                         </ModeTitle>
                         <ModeDescription>
-                            Paste existing plain text or LaTeX. AI parser will extract and autopopulate sections.
+                            Paste existing plain text or LaTeX. AI parser will
+                            extract and autopopulate sections.
                         </ModeDescription>
                     </ModeCard>
                 </ModeSelector>
@@ -428,7 +448,10 @@ export default function ResumePreferencesModal({
                                 <Label>Header</Label>
                                 <ToggleGroup
                                     options={[
-                                        { label: 'Short Header', value: 'short' },
+                                        {
+                                            label: 'Short Header',
+                                            value: 'short',
+                                        },
                                         { label: 'Long Header', value: 'long' },
                                     ]}
                                     value={header}
@@ -485,7 +508,8 @@ export default function ResumePreferencesModal({
                         onClick={handleCreate}
                         disabled={
                             !fileName.trim() ||
-                            (creationMode === 'import' && !importContent.trim()) ||
+                            (creationMode === 'import' &&
+                                !importContent.trim()) ||
                             isSubmitting
                         }
                     >
@@ -502,4 +526,3 @@ export default function ResumePreferencesModal({
         </Overlay>
     )
 }
-

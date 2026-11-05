@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { createCheckpoint, listVersions, restoreVersion, type VersionSummary } from '../../lib/api'
+import {
+    createCheckpoint,
+    listVersions,
+    restoreVersion,
+    type VersionSummary,
+} from '../../lib/api'
 import type { Resume } from '../../types/resume'
 
 interface Props {
@@ -14,19 +19,38 @@ export default function HistoryPanel({ resumeId, onClose, onRestored }: Props) {
     const [busy, setBusy] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
 
-    const load = () => listVersions(resumeId).then(setItems).catch(() => setError('Could not load history.'))
+    const load = () =>
+        listVersions(resumeId)
+            .then(setItems)
+            .catch(() => setError('Could not load history.'))
     useEffect(() => {
         void load()
     }, [resumeId]) // eslint-disable-line react-hooks/exhaustive-deps
 
     return createPortal(
-        <div className="pop-overlay" role="dialog" aria-modal="true" aria-labelledby="hist-title" onClick={onClose}>
+        <div
+            className="pop-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hist-title"
+            onClick={onClose}
+        >
             <div className="pop-card" onClick={(e) => e.stopPropagation()}>
                 <div className="pop-head">
                     <h2 id="hist-title">Version history</h2>
-                    <button type="button" className="pop-x" onClick={onClose} aria-label="Close">×</button>
+                    <button
+                        type="button"
+                        className="pop-x"
+                        onClick={onClose}
+                        aria-label="Close"
+                    >
+                        ×
+                    </button>
                 </div>
-                <p className="pop-note">We save a version as you edit. Restoring keeps your current version too, so you can always go back.</p>
+                <p className="pop-note">
+                    We save a version as you edit. Restoring keeps your current
+                    version too, so you can always go back.
+                </p>
                 <button
                     type="button"
                     className="pop-btn"
@@ -48,8 +72,13 @@ export default function HistoryPanel({ resumeId, onClose, onRestored }: Props) {
                     {items?.map((v, i) => (
                         <li key={v.id}>
                             <div>
-                                <strong>{new Date(v.createdAt).toLocaleString()}</strong>
-                                <span>{v.sections} sections · {v.entries} entries{i === 0 ? ' · latest' : ''}</span>
+                                <strong>
+                                    {new Date(v.createdAt).toLocaleString()}
+                                </strong>
+                                <span>
+                                    {v.sections} sections · {v.entries} entries
+                                    {i === 0 ? ' · latest' : ''}
+                                </span>
                             </div>
                             <button
                                 type="button"
@@ -59,10 +88,14 @@ export default function HistoryPanel({ resumeId, onClose, onRestored }: Props) {
                                     setBusy(v.id)
                                     setError(null)
                                     try {
-                                        onRestored(await restoreVersion(resumeId, v.id))
+                                        onRestored(
+                                            await restoreVersion(resumeId, v.id)
+                                        )
                                         onClose()
                                     } catch {
-                                        setError('Could not restore that version.')
+                                        setError(
+                                            'Could not restore that version.'
+                                        )
                                     } finally {
                                         setBusy(null)
                                     }
@@ -72,7 +105,9 @@ export default function HistoryPanel({ resumeId, onClose, onRestored }: Props) {
                             </button>
                         </li>
                     ))}
-                    {items?.length === 0 && <li>No versions yet. They appear as you edit.</li>}
+                    {items?.length === 0 && (
+                        <li>No versions yet. They appear as you edit.</li>
+                    )}
                     {items === null && !error && <li>Loading…</li>}
                 </ul>
             </div>

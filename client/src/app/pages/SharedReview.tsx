@@ -5,7 +5,11 @@ import { getShared, postSharedComment, type ReviewComment } from '../../lib/api'
 /** Public review page: the PDF and a comment box. No sign-in. */
 export default function SharedReview() {
     const { token = '' } = useParams()
-    const [data, setData] = useState<{ title: string; pdfUrl: string; allowComments: boolean } | null>(null)
+    const [data, setData] = useState<{
+        title: string
+        pdfUrl: string
+        allowComments: boolean
+    } | null>(null)
     const [comments, setComments] = useState<ReviewComment[]>([])
     const [error, setError] = useState<string | null>(null)
     const [name, setName] = useState(() => {
@@ -21,11 +25,19 @@ export default function SharedReview() {
     useEffect(() => {
         getShared(token)
             .then((d) => {
-                setData({ title: d.title, pdfUrl: d.pdfUrl, allowComments: d.allowComments })
+                setData({
+                    title: d.title,
+                    pdfUrl: d.pdfUrl,
+                    allowComments: d.allowComments,
+                })
                 setComments(d.comments)
             })
             .catch((err) => {
-                setError(err?.response?.status === 404 ? 'This link has expired or was turned off.' : 'Could not open this resume right now.')
+                setError(
+                    err?.response?.status === 404
+                        ? 'This link has expired or was turned off.'
+                        : 'Could not open this resume right now.'
+                )
             })
     }, [token])
 
@@ -56,7 +68,10 @@ export default function SharedReview() {
         <div className="review-page">
             <header>
                 <h1>{data.title}</h1>
-                <p>You are reviewing this resume. Only people with this link can see it.</p>
+                <p>
+                    You are reviewing this resume. Only people with this link
+                    can see it.
+                </p>
             </header>
             <div className="review-body">
                 <iframe title="Resume" src={`${data.pdfUrl}#toolbar=0`} />
@@ -79,14 +94,31 @@ export default function SharedReview() {
                         >
                             <label>
                                 Your name
-                                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
+                                <input
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    maxLength={80}
+                                    required
+                                />
                             </label>
                             <label>
                                 Comment
-                                <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} rows={4} required placeholder="What would make this stronger?" />
+                                <textarea
+                                    value={text}
+                                    onChange={(e) => setText(e.target.value)}
+                                    maxLength={1000}
+                                    rows={4}
+                                    required
+                                    placeholder="What would make this stronger?"
+                                />
                             </label>
                             {error && <p className="err">{error}</p>}
-                            <button type="submit" disabled={sending || !name.trim() || !text.trim()}>
+                            <button
+                                type="submit"
+                                disabled={
+                                    sending || !name.trim() || !text.trim()
+                                }
+                            >
                                 {sending ? 'Sending…' : 'Post comment'}
                             </button>
                         </form>

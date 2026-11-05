@@ -35,21 +35,35 @@ export interface SyncState {
     entryIds: Record<string, string>
 }
 
-export const newSyncState = (): SyncState => ({ resumeId: null, sectionIds: {}, entryIds: {} })
+export const newSyncState = (): SyncState => ({
+    resumeId: null,
+    sectionIds: {},
+    entryIds: {},
+})
 
 function indexSections(state: SyncState, resume: Resume) {
     for (const s of resume.sections) state.sectionIds[s.sectionType.key] = s.id
 }
 
 /** Create the resume once the college is known; pick the template by it. */
-export async function ensureResume(state: SyncState, data: WizardData): Promise<Resume> {
+export async function ensureResume(
+    state: SyncState,
+    data: WizardData
+): Promise<Resume> {
     if (state.resumeId) return getResume(state.resumeId)
     const templates = await listTemplates()
     const wantFamily = isIitb(data.basics.college) ? 'iitb' : 'external'
     const template =
-        templates.find((t) => t.family === wantFamily) ?? templates.find((t) => t.family !== 'iitb') ?? templates[0]
-    const theme = template.availableThemes.find((t) => t.key === template.defaultThemeKey) ?? template.availableThemes[0]
-    const title = data.basics.name.trim() ? `${data.basics.name.trim()} - Resume` : 'My Resume'
+        templates.find((t) => t.family === wantFamily) ??
+        templates.find((t) => t.family !== 'iitb') ??
+        templates[0]
+    const theme =
+        template.availableThemes.find(
+            (t) => t.key === template.defaultThemeKey
+        ) ?? template.availableThemes[0]
+    const title = data.basics.name.trim()
+        ? `${data.basics.name.trim()} - Resume`
+        : 'My Resume'
     const resume = await createResume({
         title,
         templateKey: template.key,
@@ -77,7 +91,12 @@ interface Item {
 }
 
 /** Make the server's entries for one section match `items` exactly. */
-async function upsert(state: SyncState, sectionKey: string, items: Item[], prefix: string) {
+async function upsert(
+    state: SyncState,
+    sectionKey: string,
+    items: Item[],
+    prefix: string
+) {
     if (items.length === 0 && !state.sectionIds[sectionKey]) return
     const sectionId = await ensureSection(state, sectionKey)
     const resumeId = state.resumeId!
@@ -93,35 +112,70 @@ async function upsert(state: SyncState, sectionKey: string, items: Item[], prefi
         const key = `${prefix}${item.id}`
         const existing = state.entryIds[key]
         if (existing) {
-            await updateEntry(resumeId, sectionId, existing, { rawInput: item.raw, content: item.content, order })
+            await updateEntry(resumeId, sectionId, existing, {
+                rawInput: item.raw,
+                content: item.content,
+                order,
+            })
         } else {
-            const created = await addEntry(resumeId, sectionId, item.raw, item.content)
+            const created = await addEntry(
+                resumeId,
+                sectionId,
+                item.raw,
+                item.content
+            )
             state.entryIds[key] = created.id
         }
     }
 }
 
-export type SyncPart = 'basics' | 'education' | 'keyProjects' | 'otherProjects' | 'skills' | 'courses' | 'achievements' | 'pors' | 'experience'
+export type SyncPart =
+    | 'basics'
+    | 'education'
+    | 'keyProjects'
+    | 'otherProjects'
+    | 'skills'
+    | 'courses'
+    | 'achievements'
+    | 'pors'
+    | 'experience'
 
-export async function syncPart(state: SyncState, data: WizardData, part: SyncPart) {
+export async function syncPart(
+    state: SyncState,
+    data: WizardData,
+    part: SyncPart
+) {
     if (!state.resumeId) return
     switch (part) {
         case 'basics': {
             const entry = state.entryIds['header']
             if (entry && state.sectionIds['header']) {
-                await updateEntry(state.resumeId, state.sectionIds['header'], entry, {
-                    rawInput: data.basics.name,
-                    content: headerContent(data.basics),
-                })
+                await updateEntry(
+                    state.resumeId,
+                    state.sectionIds['header'],
+                    entry,
+                    {
+                        rawInput: data.basics.name,
+                        content: headerContent(data.basics),
+                    }
+                )
             }
             break
         }
         case 'education': {
             const rows = [
-                { id: 'main', content: educationContent(mainEducationRow(data.basics)), raw: data.basics.degree },
+                {
+                    id: 'main',
+                    content: educationContent(mainEducationRow(data.basics)),
+                    raw: data.basics.degree,
+                },
                 ...data.extraEdu
                     .filter((r) => r.institute.trim() || r.cpi.trim())
-                    .map((r) => ({ id: r.id, content: educationContent(r), raw: r.examination })),
+                    .map((r) => ({
+                        id: r.id,
+                        content: educationContent(r),
+                        raw: r.examination,
+                    })),
             ]
             await upsert(state, 'education', rows, 'edu:')
             break
@@ -130,7 +184,11 @@ export async function syncPart(state: SyncState, data: WizardData, part: SyncPar
             await upsert(
                 state,
                 'key_projects',
-                data.keyProjects.filter(projectFilled).map((p) => ({ id: p.id, content: projectContent(p), raw: projectRaw(p) })),
+                data.keyProjects.filter(projectFilled).map((p) => ({
+                    id: p.id,
+                    content: projectContent(p),
+                    raw: projectRaw(p),
+                })),
                 'kp:'
             )
             break
@@ -138,7 +196,11 @@ export async function syncPart(state: SyncState, data: WizardData, part: SyncPar
             await upsert(
                 state,
                 'other_projects',
-                data.otherProjects.filter(projectFilled).map((p) => ({ id: p.id, content: projectContent(p), raw: projectRaw(p) })),
+                data.otherProjects.filter(projectFilled).map((p) => ({
+                    id: p.id,
+                    content: projectContent(p),
+                    raw: projectRaw(p),
+                })),
                 'op:'
             )
             break
@@ -148,7 +210,14 @@ export async function syncPart(state: SyncState, data: WizardData, part: SyncPar
                 'technical_skills',
                 data.skills
                     .filter((s) => s.skills.length > 0)
-                    .map((s) => ({ id: s.id, content: { category: s.category.trim() || 'Skills', skills: s.skills }, raw: `${s.category}: ${s.skills.join(', ')}` })),
+                    .map((s) => ({
+                        id: s.id,
+                        content: {
+                            category: s.category.trim() || 'Skills',
+                            skills: s.skills,
+                        },
+                        raw: `${s.category}: ${s.skills.join(', ')}`,
+                    })),
                 'sk:'
             )
             break
@@ -158,7 +227,14 @@ export async function syncPart(state: SyncState, data: WizardData, part: SyncPar
                 'courses',
                 data.courses
                     .filter((c) => c.courses.length > 0)
-                    .map((c) => ({ id: c.id, content: { category: c.category.trim() || 'Courses', courses: c.courses }, raw: `${c.category}: ${c.courses.join(', ')}` })),
+                    .map((c) => ({
+                        id: c.id,
+                        content: {
+                            category: c.category.trim() || 'Courses',
+                            courses: c.courses,
+                        },
+                        raw: `${c.category}: ${c.courses.join(', ')}`,
+                    })),
                 'co:'
             )
             break
@@ -168,7 +244,11 @@ export async function syncPart(state: SyncState, data: WizardData, part: SyncPar
                 'scholastic_achievements',
                 data.achievements
                     .filter((a) => a.text.trim())
-                    .map((a) => ({ id: a.id, content: { text: a.text.trim(), year: a.year.trim() }, raw: a.text })),
+                    .map((a) => ({
+                        id: a.id,
+                        content: { text: a.text.trim(), year: a.year.trim() },
+                        raw: a.text,
+                    })),
                 'ac:'
             )
             break
@@ -176,7 +256,11 @@ export async function syncPart(state: SyncState, data: WizardData, part: SyncPar
             await upsert(
                 state,
                 'positions_of_responsibility',
-                data.pors.filter(porFilled).map((p) => ({ id: p.id, content: porContent(p), raw: porRaw(p) })),
+                data.pors.filter(porFilled).map((p) => ({
+                    id: p.id,
+                    content: porContent(p),
+                    raw: porRaw(p),
+                })),
                 'po:'
             )
             break
@@ -184,7 +268,11 @@ export async function syncPart(state: SyncState, data: WizardData, part: SyncPar
             await upsert(
                 state,
                 'professional_experience',
-                data.experience.filter(experienceFilled).map((e) => ({ id: e.id, content: experienceContent(e), raw: experienceRaw(e) })),
+                data.experience.filter(experienceFilled).map((e) => ({
+                    id: e.id,
+                    content: experienceContent(e),
+                    raw: experienceRaw(e),
+                })),
                 'ex:'
             )
             break

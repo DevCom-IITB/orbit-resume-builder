@@ -56,7 +56,9 @@ interface EditorPanelProps {
     onRenderRequest: () => void
     onPdfUpdate?: (pdfBlobUrl: string, latex: string) => void
     onResumeUpdate?: (updatedResume: Resume) => void
-    onRenderStatusChange?: (status: 'idle' | 'loading' | 'success' | 'error') => void
+    onRenderStatusChange?: (
+        status: 'idle' | 'loading' | 'success' | 'error'
+    ) => void
 }
 
 const EditorPanel = ({
@@ -72,7 +74,9 @@ const EditorPanel = ({
         resume.sections.map(toLocalSection)
     )
     const [fileName, setFileName] = useState(resume.title)
-    const [panel, setPanel] = useState<'history' | 'share' | 'templates' | null>(null)
+    const [panel, setPanel] = useState<
+        'history' | 'share' | 'templates' | null
+    >(null)
     const [isSectionReorderEnabled, setSectionReorderEnabled] = useState(false)
 
     // Sync title when resume prop changes (e.g., after patch)
@@ -243,9 +247,27 @@ const EditorPanel = ({
                 <div className="editor-statusbar">
                     <SavedIndicator />
                     <AiQuotaPill />
-                    <button type="button" className="statusbar-btn" onClick={() => setPanel('templates')}>Templates</button>
-                    <button type="button" className="statusbar-btn" onClick={() => setPanel('history')}>History</button>
-                    <button type="button" className="statusbar-btn" onClick={() => setPanel('share')}>Share</button>
+                    <button
+                        type="button"
+                        className="statusbar-btn"
+                        onClick={() => setPanel('templates')}
+                    >
+                        Templates
+                    </button>
+                    <button
+                        type="button"
+                        className="statusbar-btn"
+                        onClick={() => setPanel('history')}
+                    >
+                        History
+                    </button>
+                    <button
+                        type="button"
+                        className="statusbar-btn"
+                        onClick={() => setPanel('share')}
+                    >
+                        Share
+                    </button>
                 </div>
             </div>
             {panel === 'history' && (
@@ -274,7 +296,12 @@ const EditorPanel = ({
                     }}
                 />
             )}
-            {panel === 'share' && <SharePanel resumeId={resume.id} onClose={() => setPanel(null)} />}
+            {panel === 'share' && (
+                <SharePanel
+                    resumeId={resume.id}
+                    onClose={() => setPanel(null)}
+                />
+            )}
 
             <TemplateStyleBar
                 resume={resume}

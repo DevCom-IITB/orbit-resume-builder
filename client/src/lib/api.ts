@@ -162,7 +162,10 @@ function mapResume(raw: RawResume): Resume {
             lineSpacingDefault: raw.template.line_spacing_default,
             wordSpacingDefault: raw.template.word_spacing_default,
         },
-        visualTheme: { key: raw.visual_theme.key, displayName: raw.visual_theme.display_name },
+        visualTheme: {
+            key: raw.visual_theme.key,
+            displayName: raw.visual_theme.display_name,
+        },
         pages: raw.pages,
         configOverride: raw.config_override ?? {},
         isPinned: raw.is_pinned,
@@ -200,10 +203,12 @@ function mapTemplate(raw: RawTemplate): ResumeTemplate {
         templateConfig: raw.template_config ?? {},
         availableThemes: (raw.available_themes ?? []).map(mapTheme),
         defaultThemeKey: raw.default_theme_key,
-        fonts: (raw.fonts ?? []).map((f: any): FontOption => ({
-            key: f.key,
-            label: f.label,
-        })),
+        fonts: (raw.fonts ?? []).map(
+            (f): FontOption => ({
+                key: f.key,
+                label: f.label,
+            })
+        ),
         fontDefault: raw.font_default,
         accents: raw.accents ?? [],
         accentDefault: raw.accent_default,
@@ -211,13 +216,15 @@ function mapTemplate(raw: RawTemplate): ResumeTemplate {
         lineSpacingDefault: raw.line_spacing_default,
         wordSpacings: raw.word_spacings ?? [],
         wordSpacingDefault: raw.word_spacing_default,
-        sections: (raw.sections ?? []).map((s: any): TemplateSectionManifest => ({
-            key: s.key,
-            displayName: s.display_name,
-            isDefault: s.is_default,
-            isRequired: s.is_required,
-            defaultOrder: s.default_order,
-        })),
+        sections: (raw.sections ?? []).map(
+            (s): TemplateSectionManifest => ({
+                key: s.key,
+                displayName: s.display_name,
+                isDefault: s.is_default,
+                isRequired: s.is_required,
+                defaultOrder: s.default_order,
+            })
+        ),
     }
 }
 
@@ -261,7 +268,7 @@ export interface CreateResumePayload {
     templateKey: string
     visualThemeKey: string
     pages?: number
-    configOverride?: Record<string, any>
+    configOverride?: Record<string, unknown>
     importContent?: string
 }
 
@@ -470,7 +477,11 @@ export async function rewriteBullet(
     }
 }
 
-const toGenerationError = (status: number, data: Record<string, unknown>, fallback: string) =>
+const toGenerationError = (
+    status: number,
+    data: Record<string, unknown>,
+    fallback: string
+) =>
     new LLMGenerationError({
         status,
         error: (data.error as string) || 'unknown_error',
@@ -500,20 +511,30 @@ export async function generateEntry(
         const deadline = Date.now() + 150_000
         while (Date.now() < deadline) {
             await new Promise((r) => setTimeout(r, 1000))
-            const job = (await APIInstance.get(`/api/resumes/jobs/${jobId}/`)).data
+            const job = (await APIInstance.get(`/api/resumes/jobs/${jobId}/`))
+                .data
             if (job.status !== 'done') continue
             if (job.http_status === 200) return mapEntry(job.data)
-            throw toGenerationError(job.http_status ?? 500, job.data ?? {}, 'LLM generation failed')
+            throw toGenerationError(
+                job.http_status ?? 500,
+                job.data ?? {},
+                'LLM generation failed'
+            )
         }
         throw new LLMGenerationError({
             status: 504,
             error: 'timeout',
-            message: 'This is taking longer than usual. Your text is saved; try again in a minute.',
+            message:
+                'This is taking longer than usual. Your text is saved; try again in a minute.',
         })
     } catch (err: unknown) {
         if (err instanceof LLMGenerationError) throw err
         if (axios.isAxiosError(err) && err.response) {
-            throw toGenerationError(err.response.status, (err.response.data as Record<string, unknown>) || {}, err.message)
+            throw toGenerationError(
+                err.response.status,
+                (err.response.data as Record<string, unknown>) || {},
+                err.message
+            )
         }
         throw err
     }
@@ -542,17 +563,21 @@ export async function getStyle(resumeId: string): Promise<GetStyleResponse> {
             word_spacing: styleData.word_spacing,
         },
         options: {
-            fonts: (res.data.options?.fonts ?? []).map((f: any) => ({
-                key: f.key,
-                label: f.label,
-            })),
+            fonts: (res.data.options?.fonts ?? []).map(
+                (f: { key: string; label: string }) => ({
+                    key: f.key,
+                    label: f.label,
+                })
+            ),
             fontDefault: res.data.options?.font_default ?? 'lmodern',
             accents: res.data.options?.accents ?? [],
             accentDefault: res.data.options?.accent_default ?? '#4B41C8',
             lineSpacings: res.data.options?.line_spacings ?? [],
-            lineSpacingDefault: res.data.options?.line_spacing_default ?? '1.00',
+            lineSpacingDefault:
+                res.data.options?.line_spacing_default ?? '1.00',
             wordSpacings: res.data.options?.word_spacings ?? [],
-            wordSpacingDefault: res.data.options?.word_spacing_default ?? '1.00',
+            wordSpacingDefault:
+                res.data.options?.word_spacing_default ?? '1.00',
         },
     }
 }
@@ -569,15 +594,21 @@ export async function patchStyle(
     },
     signal?: AbortSignal
 ): Promise<PatchStyleResponse> {
-    const body: Record<string, any> = {}
+    const body: Record<string, unknown> = {}
     if (patch.font !== undefined) body.font = patch.font
     if (patch.accent !== undefined) body.accent = patch.accent
     if (patch.lineSpacing !== undefined) body.line_spacing = patch.lineSpacing
-    else if (patch.line_spacing !== undefined) body.line_spacing = patch.line_spacing
+    else if (patch.line_spacing !== undefined)
+        body.line_spacing = patch.line_spacing
     if (patch.wordSpacing !== undefined) body.word_spacing = patch.wordSpacing
-    else if (patch.word_spacing !== undefined) body.word_spacing = patch.word_spacing
+    else if (patch.word_spacing !== undefined)
+        body.word_spacing = patch.word_spacing
 
-    const res = await APIInstance.patch(`/api/resumes/${resumeId}/style/`, body, { signal })
+    const res = await APIInstance.patch(
+        `/api/resumes/${resumeId}/style/`,
+        body,
+        { signal }
+    )
     const data = res.data
     return {
         changed: data.changed,
@@ -601,14 +632,18 @@ export async function switchTemplate(
     payload: { templateKey: string; themeKey?: string; dryRun?: boolean },
     signal?: AbortSignal
 ): Promise<SwitchPlanResponse | SwitchTemplateSuccessResponse> {
-    const body: Record<string, any> = {
+    const body: Record<string, unknown> = {
         template_key: payload.templateKey,
         dry_run: Boolean(payload.dryRun),
     }
     if (payload.themeKey) {
         body.theme_key = payload.themeKey
     }
-    const res = await APIInstance.post(`/api/resumes/${resumeId}/template/`, body, { signal })
+    const res = await APIInstance.post(
+        `/api/resumes/${resumeId}/template/`,
+        body,
+        { signal }
+    )
     const data = res.data
     if (data.dry_run) {
         return {
@@ -630,13 +665,21 @@ export async function switchTemplate(
             displayName: data.template?.display_name,
         },
         themeKey: data.theme_key,
-        sections: (data.sections ?? []).map((s: any) => ({
-            key: s.key,
-            displayName: s.display_name,
-            order: s.order,
-            isVisible: s.is_visible,
-            hasData: s.has_data,
-        })),
+        sections: (data.sections ?? []).map(
+            (s: {
+                key: string
+                display_name: string
+                order: number
+                is_visible: boolean
+                has_data: boolean
+            }) => ({
+                key: s.key,
+                displayName: s.display_name,
+                order: s.order,
+                isVisible: s.is_visible,
+                hasData: s.has_data,
+            })
+        ),
         style: {
             font: data.style?.font,
             accent: data.style?.accent,
@@ -646,10 +689,12 @@ export async function switchTemplate(
             word_spacing: data.style?.word_spacing,
         },
         options: {
-            fonts: (data.options?.fonts ?? []).map((f: any) => ({
-                key: f.key,
-                label: f.label,
-            })),
+            fonts: (data.options?.fonts ?? []).map(
+                (f: { key: string; label: string }) => ({
+                    key: f.key,
+                    label: f.label,
+                })
+            ),
             fontDefault: data.options?.font_default ?? 'lmodern',
             accents: data.options?.accents ?? [],
             accentDefault: data.options?.accent_default ?? '#4B41C8',
@@ -727,7 +772,6 @@ export async function importGithubProjects(repositories: Repo[]) {
     return res.data.data
 }
 
-
 // ============================================================================
 // STATUS EVENTS (autosave indicator, AI quota refresh)
 // ============================================================================
@@ -740,17 +784,21 @@ const isSave = (method?: string, url?: string) =>
     !/\/(generate|followups|rewrite)\/$/.test(url)
 
 APIInstance.interceptors.request.use((cfg) => {
-    if (isSave(cfg.method, cfg.url)) window.dispatchEvent(new Event('orbit:saving'))
+    if (isSave(cfg.method, cfg.url))
+        window.dispatchEvent(new Event('orbit:saving'))
     return cfg
 })
 APIInstance.interceptors.response.use(
     (res) => {
-        if (isSave(res.config.method, res.config.url)) window.dispatchEvent(new Event('orbit:saved'))
-        if (/\/(generate|followups|rewrite)\/$/.test(res.config.url ?? '')) window.dispatchEvent(new Event('orbit:ai-used'))
+        if (isSave(res.config.method, res.config.url))
+            window.dispatchEvent(new Event('orbit:saved'))
+        if (/\/(generate|followups|rewrite)\/$/.test(res.config.url ?? ''))
+            window.dispatchEvent(new Event('orbit:ai-used'))
         return res
     },
     (err) => {
-        if (isSave(err.config?.method, err.config?.url)) window.dispatchEvent(new Event('orbit:save-failed'))
+        if (isSave(err.config?.method, err.config?.url))
+            window.dispatchEvent(new Event('orbit:save-failed'))
         return Promise.reject(err)
     }
 )
@@ -769,7 +817,11 @@ export interface AiUsage {
     daily: AiWindow
 }
 
-const mapWindow = (w: { left: number; limit: number; resets_in: number }): AiWindow => ({
+const mapWindow = (w: {
+    left: number
+    limit: number
+    resets_in: number
+}): AiWindow => ({
     left: w.left,
     limit: w.limit,
     resetsIn: w.resets_in,
@@ -777,7 +829,10 @@ const mapWindow = (w: { left: number; limit: number; resets_in: number }): AiWin
 
 export async function getAiUsage(): Promise<AiUsage> {
     const res = await APIInstance.get('/api/resumes/ai-usage/')
-    return { short: mapWindow(res.data.short), daily: mapWindow(res.data.daily) }
+    return {
+        short: mapWindow(res.data.short),
+        daily: mapWindow(res.data.daily),
+    }
 }
 
 export interface VersionSummary {
@@ -787,7 +842,13 @@ export interface VersionSummary {
     entries: number
     sections: number
 }
-const mapVersion = (v: { id: string; created_at: string; title: string; entries: number; sections: number }): VersionSummary => ({
+const mapVersion = (v: {
+    id: string
+    created_at: string
+    title: string
+    entries: number
+    sections: number
+}): VersionSummary => ({
     id: v.id,
     createdAt: v.created_at,
     title: v.title,
@@ -795,16 +856,25 @@ const mapVersion = (v: { id: string; created_at: string; title: string; entries:
     sections: v.sections,
 })
 
-export async function listVersions(resumeId: string): Promise<VersionSummary[]> {
+export async function listVersions(
+    resumeId: string
+): Promise<VersionSummary[]> {
     const res = await APIInstance.get(`/api/resumes/${resumeId}/versions/`)
     return res.data.results.map(mapVersion)
 }
-export async function createCheckpoint(resumeId: string): Promise<VersionSummary> {
+export async function createCheckpoint(
+    resumeId: string
+): Promise<VersionSummary> {
     const res = await APIInstance.post(`/api/resumes/${resumeId}/versions/`)
     return mapVersion(res.data)
 }
-export async function restoreVersion(resumeId: string, versionId: string): Promise<Resume> {
-    const res = await APIInstance.post(`/api/resumes/${resumeId}/versions/${versionId}/restore/`)
+export async function restoreVersion(
+    resumeId: string,
+    versionId: string
+): Promise<Resume> {
+    const res = await APIInstance.post(
+        `/api/resumes/${resumeId}/versions/${versionId}/restore/`
+    )
     return mapResume(res.data)
 }
 
@@ -816,7 +886,14 @@ export interface ReviewComment {
     resolved: boolean
     createdAt: string
 }
-const mapComment = (c: { id: string; author_name: string; section_key: string; text: string; resolved: boolean; created_at: string }): ReviewComment => ({
+const mapComment = (c: {
+    id: string
+    author_name: string
+    section_key: string
+    text: string
+    resolved: boolean
+    created_at: string
+}): ReviewComment => ({
     id: c.id,
     authorName: c.author_name,
     sectionKey: c.section_key,
@@ -831,18 +908,31 @@ export interface ShareLinkInfo {
     expiresAt: string | null
     live: boolean
 }
-const mapLink = (l: { token: string; allow_comments: boolean; expires_at: string | null; live: boolean }): ShareLinkInfo => ({
+const mapLink = (l: {
+    token: string
+    allow_comments: boolean
+    expires_at: string | null
+    live: boolean
+}): ShareLinkInfo => ({
     token: l.token,
     allowComments: l.allow_comments,
     expiresAt: l.expires_at,
     live: l.live,
 })
 
-export async function getShare(resumeId: string): Promise<{ link: ShareLinkInfo | null; comments: ReviewComment[] }> {
+export async function getShare(
+    resumeId: string
+): Promise<{ link: ShareLinkInfo | null; comments: ReviewComment[] }> {
     const res = await APIInstance.get(`/api/resumes/${resumeId}/share/`)
-    return { link: res.data.link ? mapLink(res.data.link) : null, comments: res.data.comments.map(mapComment) }
+    return {
+        link: res.data.link ? mapLink(res.data.link) : null,
+        comments: res.data.comments.map(mapComment),
+    }
 }
-export async function saveShare(resumeId: string, opts: { expiresInDays: number | null; allowComments: boolean }): Promise<ShareLinkInfo> {
+export async function saveShare(
+    resumeId: string,
+    opts: { expiresInDays: number | null; allowComments: boolean }
+): Promise<ShareLinkInfo> {
     const res = await APIInstance.post(`/api/resumes/${resumeId}/share/`, {
         expires_in_days: opts.expiresInDays,
         allow_comments: opts.allowComments,
@@ -852,14 +942,28 @@ export async function saveShare(resumeId: string, opts: { expiresInDays: number 
 export async function revokeShare(resumeId: string): Promise<void> {
     await APIInstance.delete(`/api/resumes/${resumeId}/share/`)
 }
-export async function resolveComment(resumeId: string, commentId: string, resolved: boolean): Promise<ReviewComment> {
-    const res = await APIInstance.patch(`/api/resumes/${resumeId}/comments/${commentId}/`, { resolved })
+export async function resolveComment(
+    resumeId: string,
+    commentId: string,
+    resolved: boolean
+): Promise<ReviewComment> {
+    const res = await APIInstance.patch(
+        `/api/resumes/${resumeId}/comments/${commentId}/`,
+        { resolved }
+    )
     return mapComment(res.data)
 }
 
 /** Public: used by the review page. No sign-in. */
-export async function getShared(token: string): Promise<{ title: string; pdfUrl: string; allowComments: boolean; comments: ReviewComment[] }> {
-    const res = await APIInstance.get(`/api/shared/${token}/`, { headers: { Authorization: undefined } })
+export async function getShared(token: string): Promise<{
+    title: string
+    pdfUrl: string
+    allowComments: boolean
+    comments: ReviewComment[]
+}> {
+    const res = await APIInstance.get(`/api/shared/${token}/`, {
+        headers: { Authorization: undefined },
+    })
     return {
         title: res.data.title,
         pdfUrl: base64ToPdfBlobUrl(res.data.pdf),
@@ -867,11 +971,18 @@ export async function getShared(token: string): Promise<{ title: string; pdfUrl:
         comments: res.data.comments.map(mapComment),
     }
 }
-export async function postSharedComment(token: string, name: string, text: string): Promise<ReviewComment> {
-    const res = await APIInstance.post(`/api/shared/${token}/comments/`, { name, text }, { headers: { Authorization: undefined } })
+export async function postSharedComment(
+    token: string,
+    name: string,
+    text: string
+): Promise<ReviewComment> {
+    const res = await APIInstance.post(
+        `/api/shared/${token}/comments/`,
+        { name, text },
+        { headers: { Authorization: undefined } }
+    )
     return mapComment(res.data)
 }
-
 
 export interface ExampleSnippet {
     id: string
@@ -884,10 +995,18 @@ export interface ExampleSnippet {
 }
 
 /** Anonymised snippets from seniors' resumes that resemble the student's notes. */
-export async function getExamples(resumeId: string, sectionId: string, entryId: string, query: string): Promise<ExampleSnippet[]> {
-    const res = await APIInstance.get(`/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/examples/`, {
-        params: { q: query },
-    })
+export async function getExamples(
+    resumeId: string,
+    sectionId: string,
+    entryId: string,
+    query: string
+): Promise<ExampleSnippet[]> {
+    const res = await APIInstance.get(
+        `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/examples/`,
+        {
+            params: { q: query },
+        }
+    )
     return (res.data.results as Array<Record<string, unknown>>).map((r) => ({
         id: r.id as string,
         title: r.title as string,
