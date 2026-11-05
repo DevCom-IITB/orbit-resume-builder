@@ -9,6 +9,7 @@ RUN apt-get update \
         texlive-latex-extra \
         texlive-fonts-recommended \
         texlive-fonts-extra \
+        tex-gyre \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

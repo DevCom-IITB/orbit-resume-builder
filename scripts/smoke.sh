@@ -62,9 +62,7 @@ echo "ISOLATION"
 chk "another user cannot read it"      404 "$(code -H "Authorization: Bearer dev:someoneelse" $B/api/resumes/$RID/)"
 
 echo "RENDER"
-RC=$(code -X POST -H "$A" $B/api/resumes/$RID/render/)
-chk "render reports missing toolchain" 500 "$RC"
-curl -s -X POST -H "$A" $B/api/resumes/$RID/render/ | python3 -c 'import json,sys;print("  note:", json.load(sys.stdin)["error"].splitlines()[0])'
+chk "render compiles a PDF"            200 "$(code -X POST -H "$A" $B/api/resumes/$RID/render/)"
 
 echo
 echo "  $pass passed, $fail failed"
