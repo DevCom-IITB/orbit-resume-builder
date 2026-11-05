@@ -1,5 +1,7 @@
 # Orbit v1 build plan
 
+**Status: built.** See the status table at the bottom.
+
 Branch: `orbit-v1` (all work happens here). Source of truth: the planning-board answers.
 
 ## Decisions
@@ -67,3 +69,27 @@ E2E test of the golden path, lint clean, smoke script update.
 6. **Click-to-jump** needs LaTeX source mapping and is the riskiest L item. Proposed to schedule last.
 7. **Hyde details** and the **seniors' repository** shape are unknown. Both block phase 1 and 3.
 8. **Launch date and team size** unanswered; no schedule yet.
+
+## Status
+
+| Area | State |
+|---|---|
+| Branch merge (refactor-critical, resume-template, follow-up-prompts) | Done on `orbit-v1` |
+| Hyde GLM 5.3 Flash client with fallback provider | Done, tested live |
+| College-neutral prompts and header | Done |
+| Wizard (goal, four start doors, steps, live preview, example, completeness, skippable) | Done |
+| Upload PDF/DOCX, paste text | Done (AI import) |
+| Guided questions, voice dictation, chips, college autocomplete | Done |
+| AI follow-ups (max 3, modal, skippable) | Done |
+| Bullet tips, change highlighting, three safe rewrites | Done |
+| Seniors' examples | Done with a local sample set; real data via `load_snippets --from-reference-resumes` |
+| Abuse checks and quotas, countdown | Done |
+| Seven templates, gallery with thumbnails | Done |
+| Version history with undo, autosave status | Done |
+| Share link and reviewer comments | Done |
+| Background jobs for AI generation | Done (thread pool; Celery if Orbit runs on several machines) |
+| Render under 2 s | Measured: about 0.5 s uncached, 5 ms cached |
+| LaTeX and PDF download with file names | Done |
+| Click a line in the preview to jump to its entry | **Not done.** The preview is the browser's PDF viewer in an iframe; this needs a custom renderer |
+| Phone layout | Out of scope (desktop only for launch) |
+| Browser end-to-end test | Left to the team; the wizard-to-PDF path is covered by `sync.live.test.ts` and `scripts/smoke.sh` |
