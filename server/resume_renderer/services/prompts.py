@@ -21,7 +21,7 @@ from resume_renderer.JSONSchema.jsonschema import get_schema
 
 
 BASE_SYSTEM_PROMPT = """
-You are an expert resume refinement assistant for IIT Bombay students.
+You are an expert resume refinement assistant for college students in India.
 
 Your task is to convert rough, informal student-written resume input into polished,
 concise, professional, resume-ready JSON.
@@ -32,7 +32,7 @@ General rules:
 3. Do not invent facts, numbers, dates, organizations, technologies, awards, roles, links, scores, or results.
 4. Preserve all factual information explicitly provided by the user.
 5. Improve grammar, clarity, structure, and professional tone.
-6. Use concise, high-impact resume language suitable for IIT Bombay-style technical resumes.
+6. Use concise, high-impact resume language suitable for one-page technical campus-placement resumes.
 7. Use strong action verbs where appropriate.
 8. Do not output raw LaTeX commands.
 9. Do not use LaTeX symbols or special formatting.
@@ -81,7 +81,7 @@ SECTION_INSTRUCTIONS: Dict[str, str] = {
 Section-specific instructions for HEADER:
 
 Expected purpose:
-- Extract the student's personal and academic details for an IITB-format resume header.
+- Extract the student's personal and academic details for a resume header.
 
 Expected output:
 - Return a JSON object.
@@ -100,7 +100,7 @@ Schema meaning:
 - "roll_no": institute roll number or student ID.
 - "department": department or programme name, e.g. "Department of Aerospace Engineering".
 - "degree": degree programme, e.g. "B.Tech.", "Dual Degree (B.Tech. + M.Tech.)".
-- "institution": institute name, default "Indian Institute of Technology Bombay".
+- "institution": college or institute name exactly as the student gave it.
 - "gender": student's gender, e.g. "Male", "Female".
 - "email": official email address.
 - "phone": phone number with country code if provided.
@@ -108,7 +108,7 @@ Schema meaning:
 Rules:
 1. Use only information explicitly provided by the user.
 2. Do not invent roll number, email, phone, department, or degree.
-3. If "institution" is not provided, default to "Indian Institute of Technology Bombay".
+3. If "institution" is not provided, return an empty string. Do not guess the college.
 4. If any field is missing, return an empty string for that field.
 5. Do not create bullet points for this section.
 """,
@@ -116,7 +116,7 @@ Rules:
 Section-specific instructions for EDUCATION:
 
 Expected purpose:
-- Extract academic education entries in IITB tabular format.
+- Extract academic education entries in a tabular format.
 
 Expected output:
 - Return a JSON array.
@@ -139,7 +139,7 @@ Schema meaning:
 
 Rules:
 1. Return a JSON array of education entries.
-2. For IIT Bombay entries: "university" should be "IIT Bombay", "institute" should be "IIT Bombay".
+2. For college entries, use the university or institute name exactly as the student gave it.
 3. For school entries: "university" is the board (CBSE/Maharashtra), "institute" is the school name.
 4. Preserve scores exactly as provided — do not convert percentages to CPI or vice versa.
 5. If the user gives multiple education entries, return all of them in reverse chronological order.
@@ -177,7 +177,7 @@ Rules:
 2. Use the exact key "organization", not "organisation".
 3. Write a concise one-line "summary" describing the role or company context. Keep it factual.
 4. Use this section for internships, jobs, research internships, industrial work, and professional roles.
-4. Write bullets in IIT Bombay resume style: concise, technical, impact-focused.
+4. Write bullets in a concise campus-resume style: concise, technical, impact-focused.
 5. Each bullet should usually be 15-35 words.
 6. Each bullet should be long enough to avoid excessive whitespace at the end of a resume line.
 7. Do not make bullets artificially long by adding fake details.
@@ -230,7 +230,7 @@ Rules:
 6. Generate a concise "summary" only from facts provided by the user.
 7. If summary information is missing, keep "summary" as an empty string or create a very general factual summary using only the provided information.
 8. Do not invent project context, organization, mentor, technologies, links, results, or metrics.
-9. Write bullets in IIT Bombay technical resume style.
+9. Write bullets in a concise technical resume style.
 10. Each bullet should usually be 15-35 words.
 11. Each bullet should be long enough to avoid excessive whitespace at the end of a resume line.
 12. Do not make bullets artificially long by adding fake details.
@@ -343,7 +343,7 @@ Rules:
 6. Preserve numbers and scale only if provided.
    Example: "10,000+ students", "300+ professors", "40+ member team".
 7. Do not invent team size, budget, footfall, event scale, institute impact, or metrics.
-8. Write bullets in IIT Bombay resume style.
+8. Write bullets in a concise campus-resume style.
 9. Each bullet should usually be 15-35 words.
 10. If the user input is short, generate 1-2 factual bullets.
 11. If the user gives role context, convert it into a concise "summary".
@@ -520,7 +520,7 @@ Your job is to parse, extract, and convert the entire resume content into the st
 
 Extraction Guidelines:
 1. "header":
-   - Extract name, roll number, department, degree, institution (default "Indian Institute of Technology Bombay" if not mentioned), gender, email, phone.
+   - Extract name, roll number, department, degree, institution (empty string if not mentioned), gender, email, phone.
    - If a field is not found, leave it as an empty string "".
 
 2. "education":
@@ -595,4 +595,4 @@ User input resume content (plain text or LaTeX):
 {user_input}
 
 Return only valid JSON matching the expected schema.
-"""
+"""

@@ -18,11 +18,13 @@ def convert_header(header: dict) -> str:
         department = MARKDOWN_PARSER.parse(sanitize_text(header.get("department", "")))
         degree = MARKDOWN_PARSER.parse(sanitize_text(header.get("degree", "")))
         institution = MARKDOWN_PARSER.parse(
-            sanitize_text(header.get("institution", "Indian Institute of Technology Bombay"))
+            sanitize_text(header.get("institution") or "Indian Institute of Technology Bombay")
         )
         gender = MARKDOWN_PARSER.parse(sanitize_text(header.get("gender", "")))
         email = sanitize_text(header.get("email", ""))
         phone = sanitize_text(header.get("phone", ""))
+
+        gender_cell = f"Gender: {gender}" if gender else ""
 
         return rf"""
 \noindent
@@ -35,7 +37,7 @@ def convert_header(header: dict) -> str:
     \begin{{tabular}}{{@{{}}p{{7.5cm}} p{{5cm}}@{{}}}}
         \large{{\textbf{{{name}}}}} & \textbf{{{roll_no}}} \\
         \textbf{{{department}}} & \textbf{{{degree}}} \\
-        \textbf{{{institution}}} & \textbf{{Gender: {gender}}} \\
+        \textbf{{{institution}}} & \textbf{{{gender_cell}}} \\
         \href{{mailto:{email}}}{{{email}}} & \textbf{{{phone}}} \\
     \end{{tabular}}
 \end{{minipage}}
