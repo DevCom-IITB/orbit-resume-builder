@@ -776,6 +776,10 @@ export async function importGithubProjects(repositories: Repo[]) {
 // STATUS EVENTS (autosave indicator, AI quota refresh)
 // ============================================================================
 
+const emit = (name: string) => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(name))
+}
+
 const isSave = (method?: string, url?: string) =>
     !!method &&
     ['patch', 'delete', 'post'].includes(method.toLowerCase()) &&
@@ -784,21 +788,19 @@ const isSave = (method?: string, url?: string) =>
     !/\/(generate|followups|rewrite)\/$/.test(url)
 
 APIInstance.interceptors.request.use((cfg) => {
-    if (isSave(cfg.method, cfg.url))
-        window.dispatchEvent(new Event('orbit:saving'))
+    if (isSave(cfg.method, cfg.url)) emit('orbit:saving')
     return cfg
 })
 APIInstance.interceptors.response.use(
     (res) => {
-        if (isSave(res.config.method, res.config.url))
-            window.dispatchEvent(new Event('orbit:saved'))
+        if (isSave(res.config.method, res.config.url)) emit('orbit:saved')
         if (/\/(generate|followups|rewrite)\/$/.test(res.config.url ?? ''))
-            window.dispatchEvent(new Event('orbit:ai-used'))
+            emit('orbit:ai-used')
         return res
     },
     (err) => {
         if (isSave(err.config?.method, err.config?.url))
-            window.dispatchEvent(new Event('orbit:save-failed'))
+            emit('orbit:save-failed')
         return Promise.reject(err)
     }
 )
