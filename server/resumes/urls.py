@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     EntryDetail,
+    ExtractResumeTextView,
     EntryListCreate,
     GenerateEntryView,
     RenderResumeView,
@@ -18,6 +19,7 @@ from .views import (
 
 urlpatterns = [
     path("templates/", TemplateListView.as_view()),
+    path("import/extract/", ExtractResumeTextView.as_view()),
     path("themes/", VisualThemeListView.as_view()),
     path("", ResumeListCreate.as_view()),
     path("<uuid:resume_id>/", ResumeDetail.as_view()),

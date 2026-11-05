@@ -549,8 +549,12 @@ Extraction Guidelines:
    - If not found, return [].
 
 6. "key_projects":
-   - Extract academic, personal, or research projects into objects with "title", "organization" (e.g. guide or course, or "Self-Project"), "summary", "timeline", and "bullets" (list of strings).
+   - Extract the 2-3 most substantial academic, personal, or research projects into objects with "title", "organization" (e.g. guide or course, or "Self-Project"), "summary", "timeline", and "bullets" (list of strings).
    - If not found, return [].
+
+6b. "other_projects":
+   - Put smaller side, course, and hackathon projects here, using the same object shape as "key_projects".
+   - If there are only a few projects overall, keep them all in "key_projects" and return [] here.
 
 7. "positions_of_responsibility":
    - Extract leadership, club, festival, or department roles into objects with "role", "organization", "duration", "summary", and "bullets" (list of strings).
@@ -585,6 +589,7 @@ def build_resume_import_prompt(user_input: str) -> str:
             "courses": RESUME_SECTION_SCHEMAS["courses"],
             "professional_experience": RESUME_SECTION_SCHEMAS["professional_experience"],
             "key_projects": RESUME_SECTION_SCHEMAS["key_projects"],
+            "other_projects": RESUME_SECTION_SCHEMAS["other_projects"],
             "positions_of_responsibility": RESUME_SECTION_SCHEMAS["positions_of_responsibility"],
             "technical_skills": RESUME_SECTION_SCHEMAS["technical_skills"],
         },

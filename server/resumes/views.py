@@ -989,3 +989,53 @@ class GenerateEntryView(APIView):
                 {"error": "internal_error", "message": str(exc)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+def extract_resume_text(name: str, data: bytes) -> str:
+    """Plain text from an uploaded PDF, DOCX or text file."""
+    import io
+    import re
+    import zipfile
+
+    lower = name.lower()
+    if lower.endswith(".pdf"):
+        import fitz  # PyMuPDF
+
+        with fitz.open(stream=data, filetype="pdf") as doc:
+            return "\n".join(page.get_text() for page in doc).strip()
+    if lower.endswith(".docx"):
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            xml = z.read("word/document.xml").decode("utf-8", errors="ignore")
+        xml = re.sub(r"</w:p>", "\n", xml)
+        return re.sub(r"<[^>]+>", "", xml).strip()
+    if lower.endswith((".txt", ".tex", ".md")):
+        return data.decode("utf-8", errors="ignore").strip()
+    raise ValueError("Upload a PDF, DOCX, or text file.")
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class ExtractResumeTextView(APIView):
+    """Turn an uploaded resume file into text for the import flow. No LLM call."""
+
+    @token_required
+    def post(self, request):
+        upload = request.FILES.get("file")
+        if upload is None:
+            return Response({"error": "No file uploaded."}, status=status.HTTP_400_BAD_REQUEST)
+        if upload.size > MAX_UPLOAD_BYTES:
+            return Response({"error": "File is larger than 5 MB."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            text = extract_resume_text(upload.name, upload.read())
+        except Exception as exc:  # noqa: BLE001 - corrupt files raise assorted errors
+            return Response(
+                {"error": f"Could not read that file: {exc}"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        if len(text) < 30:
+            return Response(
+                {"error": "That file has no readable text (is it a scan?)."},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        return Response({"text": text[:20000]})

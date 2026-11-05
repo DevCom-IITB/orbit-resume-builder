@@ -138,3 +138,18 @@ def test_duplicate_creates_copy_with_sections(monkeypatch):
     assert {s["id"] for s in dup["sections"]}.isdisjoint(
         {s["id"] for s in source["sections"]}
     )
+
+
+def test_extract_text_from_docx_and_rejects_bad_files(monkeypatch):
+    import io
+    import zipfile
+
+    from resumes.views import extract_resume_text
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", "<w:p><w:t>Jane Doe</w:t></w:p><w:p><w:t>B.Tech</w:t></w:p>")
+    assert extract_resume_text("cv.docx", buf.getvalue()) == "Jane Doe\nB.Tech"
+    assert extract_resume_text("cv.txt", b" hello ") == "hello"
+    with pytest.raises(ValueError):
+        extract_resume_text("cv.exe", b"x")
