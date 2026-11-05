@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     EntryDetail,
     ExtractResumeTextView,
+    FollowupQuestionsView,
     EntryListCreate,
     GenerateEntryView,
     RenderResumeView,
@@ -33,6 +34,10 @@ urlpatterns = [
     path(
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/",
         EntryDetail.as_view(),
+    ),
+    path(
+        "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/followups/",
+        FollowupQuestionsView.as_view(),
     ),
     path(
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/generate/",

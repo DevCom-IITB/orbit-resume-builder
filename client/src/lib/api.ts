@@ -424,6 +424,24 @@ export class LLMGenerationError extends Error {
     }
 }
 
+/** Up to 3 questions about facts the notes leave out. Empty means just generate. */
+export async function getFollowups(
+    resumeId: string,
+    sectionId: string,
+    entryId: string,
+    rawInput: string
+): Promise<string[]> {
+    try {
+        const res = await APIInstance.post(
+            `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/followups/`,
+            { raw_input: rawInput }
+        )
+        return Array.isArray(res.data?.questions) ? res.data.questions : []
+    } catch {
+        return []
+    }
+}
+
 export async function generateEntry(
     resumeId: string,
     sectionId: string,

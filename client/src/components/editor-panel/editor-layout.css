@@ -1364,3 +1364,68 @@ body {
     border-color: #b91c1c;
     color: #b91c1c;
 }
+
+.followup-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 16px;
+}
+.followup-card {
+    background: #fff;
+    border-radius: 14px;
+    width: 480px;
+    max-width: 100%;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.followup-card h2 {
+    margin: 0;
+    font-size: 20px;
+}
+.followup-card p {
+    margin: 0;
+    color: #5b6272;
+    font-size: 14px;
+    line-height: 1.5;
+}
+.followup-q {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 700;
+}
+.followup-q input {
+    font: inherit;
+    font-weight: 400;
+    padding: 9px 11px;
+    border: 1px solid #dde0e6;
+    border-radius: 8px;
+}
+.followup-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+.followup-actions button {
+    font: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 9px 16px;
+    border-radius: 9px;
+    border: 1px solid #dde0e6;
+    background: #fff;
+    cursor: pointer;
+}
+.followup-actions button.primary {
+    background: #2344ff;
+    border-color: #2344ff;
+    color: #fff;
+}

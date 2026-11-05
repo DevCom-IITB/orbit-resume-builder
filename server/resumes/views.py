@@ -10,7 +10,12 @@ from rest_framework.views import APIView
 from resume_renderer.services.line_fitter import fit_bullets_in_content
 from resume_renderer.services.llm_client import LLMClient, LLMClientError
 from resume_renderer.services.llm_rate_limiter import rate_limiter
-from resume_renderer.services.prompts import build_resume_prompt, build_resume_import_prompt
+from resume_renderer.services.prompts import (
+    build_followup_prompt,
+    build_resume_import_prompt,
+    build_resume_prompt,
+    clean_followup_questions,
+)
 from resume_renderer.services.renderer import assemble_resume_latex, compile_latex
 from resume_renderer.services.security import (
     check_user_restriction,
@@ -1041,3 +1046,37 @@ class ExtractResumeTextView(APIView):
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
         return Response({"text": text[:20000]})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class FollowupQuestionsView(APIView):
+    """Up to 3 questions about missing facts, asked before generating an entry.
+
+    Never blocks writing: any failure returns an empty list so the student can
+    generate straight away.
+    """
+
+    @token_required
+    def post(self, request, resume_id, section_id, entry_id):
+        resume = _get_resume_or_404(resume_id, request.user)
+        section = _get_section_or_404(resume, section_id) if resume else None
+        entry = _get_entry_or_404(section, entry_id) if section else None
+        if not entry:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        text = (request.data.get("raw_input") or entry.raw_input or "").strip()
+        if len(text) < 10 or len(text) > 1500 or detect_prompt_injection(text):
+            return Response({"questions": []})
+
+        ldap_id = getattr(request.user, "username", "unknown")
+        if check_user_restriction(ldap_id) is not None:
+            return Response({"questions": []})
+        rate_res = rate_limiter.check_and_acquire(ldap_id)
+        if not rate_res.is_allowed:
+            return Response({"questions": []})
+
+        try:
+            raw = LLMClient().generate_json(build_followup_prompt(section.section_type.key, text))
+        except LLMClientError:
+            return Response({"questions": []})
+        return Response({"questions": clean_followup_questions(raw)})

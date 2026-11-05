@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import GeneratedTextArea from './generated-textarea'
 import ItemTextArea from './item-textarea'
 import type { LocalEntry } from '../../types/editor-panel/local-state'
 import {
     generateEntry as apiGenerateEntry,
+    getFollowups,
     updateEntry,
     type LLMGenerationErrorPayload,
 } from '../../lib/api'
 import { GenerationFeedbackModal } from './GenerationFeedbackModal'
+import FollowupModal from './FollowupModal'
+import { guideFor } from './guided'
 import { useSortable } from '@dnd-kit/sortable'
 import { Lightbulb, Trash2, GripHorizontal, Plus, Minus } from 'lucide-react'
 
@@ -38,6 +41,8 @@ const SectionItem = ({
     onEntryDelete,
     onRenderRequest,
 }: SectionItemProps) => {
+    const askedFor = useRef('')
+    const [followups, setFollowups] = useState<{ questions: string[]; text: string } | null>(null)
     const [isGenerating, setIsGenerating] = useState(false)
     const [generateError, setGenerateError] = useState(false)
     const [feedback, setFeedback] = useState<LLMGenerationErrorPayload | null>(null)
@@ -63,10 +68,21 @@ const SectionItem = ({
         )
     }
 
-    const handleGenerateClick = async (textVal: string) => {
+    const handleGenerateClick = async (textVal: string, skipFollowups = false) => {
         setIsGenerating(true)
         setGenerateError(false)
         try {
+            // Ask up to 3 questions once per version of the notes, then write.
+            const key = textVal.replace(/\s+/g, ' ').trim()
+            if (!skipFollowups && guideFor(sectionKey) && askedFor.current !== key) {
+                askedFor.current = key
+                const questions = await getFollowups(resumeId, sectionId, entry.id, textVal)
+                if (questions.length > 0) {
+                    setFollowups({ questions, text: textVal })
+                    setIsGenerating(false)
+                    return
+                }
+            }
             // Flush current rawInput to server before generating
             await updateEntry(resumeId, sectionId, entry.id, {
                 rawInput: textVal,
@@ -277,6 +293,25 @@ const SectionItem = ({
                 )}
             </div>
 
+            {followups && (
+                <FollowupModal
+                    questions={followups.questions}
+                    onSkip={() => {
+                        const text = followups.text
+                        setFollowups(null)
+                        void handleGenerateClick(text, true)
+                    }}
+                    onSubmit={(answers) => {
+                        const extra = followups.questions
+                            .map((q, i) => (answers[i]?.trim() ? `${q} ${answers[i].trim()}` : ''))
+                            .filter(Boolean)
+                            .join('\n')
+                        const text = extra ? `${followups.text.trim()}\n\nExtra details from the student:\n${extra}` : followups.text
+                        setFollowups(null)
+                        void handleGenerateClick(text, true)
+                    }}
+                />
+            )}
             <GenerationFeedbackModal
                 feedback={feedback}
                 onClose={() => setFeedback(null)}
