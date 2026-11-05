@@ -82,9 +82,14 @@ def token_required(view_func):
 
         if resp.status_code != 200:
             try:
-                return JsonResponse(resp.json(), status=resp.status_code)
+                body = resp.json()
             except Exception:
                 return JsonResponse({"error": "Invalid token"}, status=401)
+            # REACH answers a bad or expired token with 403; the client only
+            # refreshes its token on 401. A wrong service key stays a 403.
+            if resp.status_code in (401, 403) and body.get("error") != "Invalid service key":
+                return JsonResponse({"error": "Invalid or expired token", "detail": body.get("detail")}, status=401)
+            return JsonResponse(body, status=resp.status_code)
 
         data = resp.json()
         username = data.get("user")
