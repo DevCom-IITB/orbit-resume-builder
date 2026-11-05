@@ -161,6 +161,7 @@ RESUME_SECTION_SCHEMAS: Dict[str, Dict[str, Any]] = {
     "education": EDUCATION_SCHEMA,
     "professional_experience": PROFESSIONAL_EXPERIENCE_SCHEMA,
     "key_projects": KEY_PROJECT_SCHEMA,
+    "other_projects": KEY_PROJECT_SCHEMA,
     "technical_skills": TECHNICAL_SKILLS_SCHEMA,
     "courses": COURSES_SCHEMA,
     "positions_of_responsibility": POSITIONS_OF_RESPONSIBILITY_SCHEMA,

@@ -42,6 +42,7 @@ def test_jake_converter_set_registered():
         "courses",
         "professional_experience",
         "key_projects",
+        "other_projects",
         "positions_of_responsibility",
         "technical_skills",
     }
@@ -111,7 +112,7 @@ def test_seed_templates_idempotent_and_creates_jake():
         .order_by("default_order")
         .values_list("section_type__key", "is_default", "is_required", "default_order")
     )
-    assert len(tst_rows) == 8
+    assert len(tst_rows) == 9
     for idx, (expected_key, is_def, is_req, ord_num) in enumerate(JAKE_MANIFEST):
         assert tst_rows[idx] == (expected_key, is_def, is_req, ord_num)
 

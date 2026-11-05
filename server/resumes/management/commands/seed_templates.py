@@ -266,6 +266,13 @@ SECTION_TYPES = [
         "entry_hint_text": "Describe the project, its goal, your contribution, and technologies used.",
     },
     {
+        "key": "other_projects",
+        "display_name": "Other Projects",
+        "allow_multiple_entries": True,
+        "default_converter_key": "convert_key_project",
+        "entry_hint_text": "A smaller side, course or hackathon project and what you built.",
+    },
+    {
         "key": "positions_of_responsibility",
         "display_name": "Positions of Responsibility",
         "allow_multiple_entries": True,
@@ -282,47 +289,51 @@ SECTION_TYPES = [
 ]
 
 IITB_MANIFEST = [
-    ("header",                      True,  True,  0),
-    ("education",                   True,  True,  1),
-    ("scholastic_achievements",     True,  False, 2),
-    ("courses",                     True,  False, 3),
-    ("professional_experience",     True,  False, 4),
-    ("key_projects",                True,  False, 5),
-    ("positions_of_responsibility", True,  False, 6),
-    ("technical_skills",            True,  False, 7),
+    ("header",                        True,  True, 0),
+    ("education",                     True,  True, 1),
+    ("scholastic_achievements",       True,  False, 2),
+    ("courses",                       True,  False, 3),
+    ("professional_experience",       False,  False, 4),
+    ("key_projects",                  True,  False, 5),
+    ("other_projects",                True,  False, 6),
+    ("positions_of_responsibility",   True,  False, 7),
+    ("technical_skills",              True,  False, 8),
 ]
 
 EXTERNAL_MANIFEST = [
-    ("header",                      True,  True,  0),
-    ("education",                   True,  True,  1),
-    ("professional_experience",     True,  False, 2),
-    ("key_projects",                True,  False, 3),
-    ("technical_skills",            True,  False, 4),
-    ("positions_of_responsibility", False, False, 5),
-    ("courses",                     False, False, 6),
-    ("scholastic_achievements",     False, False, 7),
+    ("header",                        True,  True, 0),
+    ("education",                     True,  True, 1),
+    ("professional_experience",       False,  False, 2),
+    ("key_projects",                  True,  False, 3),
+    ("other_projects",                True,  False, 4),
+    ("technical_skills",              True,  False, 5),
+    ("positions_of_responsibility",   False,  False, 6),
+    ("courses",                       False,  False, 7),
+    ("scholastic_achievements",       False,  False, 8),
 ]
 
 AWESOME_MANIFEST = [
-    ("header",                      True,  True,  0),
-    ("education",                   True,  True,  1),
-    ("professional_experience",     True,  False, 2),
-    ("key_projects",                True,  False, 3),
-    ("technical_skills",            True,  False, 4),
-    ("positions_of_responsibility", False, False, 5),
-    ("courses",                     False, False, 6),
-    ("scholastic_achievements",     False, False, 7),
+    ("header",                        True,  True, 0),
+    ("education",                     True,  True, 1),
+    ("professional_experience",       False,  False, 2),
+    ("key_projects",                  True,  False, 3),
+    ("other_projects",                True,  False, 4),
+    ("technical_skills",              True,  False, 5),
+    ("positions_of_responsibility",   False,  False, 6),
+    ("courses",                       False,  False, 7),
+    ("scholastic_achievements",       False,  False, 8),
 ]
 
 JAKE_MANIFEST = [
-    ("header",                      True,  True,  0),
-    ("education",                   True,  True,  1),
-    ("professional_experience",     True,  False, 2),
-    ("key_projects",                True,  False, 3),
-    ("technical_skills",            True,  False, 4),
-    ("positions_of_responsibility", False, False, 5),
-    ("courses",                     False, False, 6),
-    ("scholastic_achievements",     False, False, 7),
+    ("header",                        True,  True, 0),
+    ("education",                     True,  True, 1),
+    ("professional_experience",       False,  False, 2),
+    ("key_projects",                  True,  False, 3),
+    ("other_projects",                True,  False, 4),
+    ("technical_skills",              True,  False, 5),
+    ("positions_of_responsibility",   False,  False, 6),
+    ("courses",                       False,  False, 7),
+    ("scholastic_achievements",       False,  False, 8),
 ]
 
 

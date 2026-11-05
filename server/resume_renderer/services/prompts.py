@@ -382,6 +382,15 @@ Rules:
 """,
 }
 
+# Smaller side, course and hackathon projects share the key-project format.
+SECTION_INSTRUCTIONS["other_projects"] = SECTION_INSTRUCTIONS["key_projects"].replace(
+    "KEY PROJECTS", "OTHER PROJECTS"
+) + """
+Extra for OTHER PROJECTS:
+- These are smaller side projects, course projects and hackathon builds.
+- Keep each to 1-2 bullets.
+"""
+
 
 SECTION_IMPROVEMENT_GUIDANCE: Dict[str, str] = {
     "header": "Suggest missing professional details such as a complete email, phone number, LinkedIn/GitHub link, department, degree, or institute identity.",

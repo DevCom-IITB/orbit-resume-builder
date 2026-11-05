@@ -9,6 +9,15 @@ from .converters.convert_pors import convert_pors
 from .converters.convert_scholastic_achievements import convert_scholastic_achievements
 from .converters.convert_technical_skills import convert_technical_skills
 
+def _retitle(fn, old, new):
+    """Reuse a key-projects converter under a different section heading."""
+
+    def convert(data, *args, **kwargs):
+        return fn(data, *args, **kwargs).replace(old, new, 1)
+
+    return convert
+
+
 CONVERTER_SETS = {
     "iitb-classic": {
         "header": convert_header,
@@ -17,6 +26,7 @@ CONVERTER_SETS = {
         "courses": convert_courses,
         "professional_experience": convert_experience,
         "key_projects": convert_key_project,
+        "other_projects": _retitle(convert_key_project, "KEY PROJECTS", "OTHER PROJECTS"),
         "positions_of_responsibility": convert_pors,
         "technical_skills": convert_technical_skills,
     },
@@ -27,6 +37,7 @@ CONVERTER_SETS = {
         "courses": convert_courses,
         "professional_experience": convert_experience,
         "key_projects": convert_key_project,
+        "other_projects": _retitle(convert_key_project, "KEY PROJECTS", "OTHER PROJECTS"),
         "positions_of_responsibility": convert_pors,
         "technical_skills": convert_technical_skills,
     },
@@ -37,6 +48,7 @@ CONVERTER_SETS = {
         "courses": awesome.convert_courses,
         "professional_experience": awesome.convert_experience,
         "key_projects": awesome.convert_key_project,
+        "other_projects": _retitle(awesome.convert_key_project, "Key Projects", "Other Projects"),
         "positions_of_responsibility": awesome.convert_pors,
         "technical_skills": awesome.convert_technical_skills,
     },
@@ -47,6 +59,7 @@ CONVERTER_SETS = {
         "courses": jake.convert_courses,
         "professional_experience": jake.convert_experience,
         "key_projects": jake.convert_key_project,
+        "other_projects": _retitle(jake.convert_key_project, "Projects", "Other Projects"),
         "positions_of_responsibility": jake.convert_pors,
         "technical_skills": jake.convert_technical_skills,
     },
