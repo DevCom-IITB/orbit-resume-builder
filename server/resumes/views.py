@@ -703,6 +703,8 @@ class EntryDetail(APIView):
             entry.raw_input = request.data["raw_input"]
         if "content" in request.data:
             entry.content = request.data["content"]
+            # Hand-written content is as final as generated content.
+            entry.generation_status = "done" if entry.content else "pending"
         if "order" in request.data:
             entry.order = int(request.data["order"])
         if "content" in request.data or "order" in request.data:

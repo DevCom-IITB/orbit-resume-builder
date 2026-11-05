@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import EditorApp from '../App'
 import AuthGate from '../auth/AuthGate'
 import Home from './pages/Home'
+import Wizard from '../wizard/Wizard'
 
 function App() {
     const navigate = useNavigate()
@@ -23,6 +24,7 @@ function App() {
             <Routes>
                 <Route path="/" element={<Navigate to="/home" replace />} />
                 <Route path="/home" element={<Home />} />
+                <Route path="/new" element={<Wizard />} />
                 <Route path="/editor/:resumeId" element={<EditorApp />} />
                 <Route
                     path="/editor"

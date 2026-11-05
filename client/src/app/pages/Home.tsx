@@ -166,11 +166,11 @@ function Home() {
                     ) : error && resumes.length === 0 ? (
                         <p style={{ padding: 24, color: '#b91c1c' }}>{error}</p>
                     ) : resumes.length === 0 ? (
-                        <IntroSteps onStartMaking={() => setShowModal(true)} />
+                        <IntroSteps onStartMaking={() => navigate('/new')} />
                     ) : (
                         <ResumesList
                             items={listItems}
-                            onStartMaking={() => setShowModal(true)}
+                            onStartMaking={() => navigate('/new')}
                             onOpenResume={(id) => navigate(`/editor/${id}`)}
                             onPin={handlePin}
                             onDuplicate={handleDuplicate}

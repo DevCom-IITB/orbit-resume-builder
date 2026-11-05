@@ -45,7 +45,7 @@ const ItemTextArea = ({
     useEffect(() => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current)
 
-        timeoutRef.current = setTimeout(() => {
+        timeoutRef.current = window.setTimeout(() => {
             updateDesc(textVal)
         }, 2000)
 
