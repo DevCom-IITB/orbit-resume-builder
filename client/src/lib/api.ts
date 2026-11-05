@@ -850,3 +850,30 @@ export async function postSharedComment(token: string, name: string, text: strin
     const res = await APIInstance.post(`/api/shared/${token}/comments/`, { name, text }, { headers: { Authorization: undefined } })
     return mapComment(res.data)
 }
+
+
+export interface ExampleSnippet {
+    id: string
+    title: string
+    text: string
+    department: string
+    domain: string
+    seasonYear: string
+    isSample: boolean
+}
+
+/** Anonymised snippets from seniors' resumes that resemble the student's notes. */
+export async function getExamples(resumeId: string, sectionId: string, entryId: string, query: string): Promise<ExampleSnippet[]> {
+    const res = await APIInstance.get(`/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/examples/`, {
+        params: { q: query },
+    })
+    return (res.data.results as Array<Record<string, unknown>>).map((r) => ({
+        id: r.id as string,
+        title: r.title as string,
+        text: r.text as string,
+        department: r.department as string,
+        domain: r.domain as string,
+        seasonYear: r.season_year as string,
+        isSample: Boolean(r.is_sample),
+    }))
+}

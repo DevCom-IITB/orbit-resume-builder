@@ -11,6 +11,7 @@ import {
 import { GenerationFeedbackModal } from './GenerationFeedbackModal'
 import FollowupModal from './FollowupModal'
 import BulletReview from './BulletReview'
+import ExamplesPanel from './ExamplesPanel'
 import { guideFor } from './guided'
 import { useSortable } from '@dnd-kit/sortable'
 import { Lightbulb, Trash2, GripHorizontal, Plus, Minus } from 'lucide-react'
@@ -256,6 +257,9 @@ const SectionItem = ({
                             lastGeneratedInput
                         )}
                     />
+                    {['key_projects', 'other_projects', 'professional_experience', 'positions_of_responsibility'].includes(sectionKey ?? '') && (
+                        <ExamplesPanel resumeId={resumeId} sectionId={sectionId} entryId={entry.id} rawInput={entry.rawInput} />
+                    )}
                     {generateError && (
                         <div className="error-message">
                             Generation failed. Please try again.

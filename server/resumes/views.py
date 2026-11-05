@@ -1201,4 +1201,5 @@ class ExamplesView(APIView):
             return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
         query = request.query_params.get("q") or entry.raw_input or ""
         department = (request.query_params.get("department") or "")[:128]
-        return Response({"results": find_examples(section.section_type.key, query[:1500], department)})
+        key = "key_projects" if section.section_type.key == "other_projects" else section.section_type.key
+        return Response({"results": find_examples(key, query[:1500], department)})
