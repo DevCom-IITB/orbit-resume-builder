@@ -664,7 +664,7 @@ class GenerateEntryView(APIView):
             entry.last_sent_prompt = prompt
             entry.save(update_fields=["last_sent_prompt"])
 
-            llm = GeminiLLMClient()
+            llm = LLMClient()
             raw_output = llm.generate_json(prompt)
 
             # Validate against schema

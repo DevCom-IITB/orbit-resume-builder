@@ -146,7 +146,9 @@ def test_assembled_latex_is_reused_from_cache(client):
     assert resume.latex_cache_valid
 
     # Change the stored LaTeX: a cache hit must return it unchanged.
-    Resume.objects.filter(id=resume.id).update(cached_latex=first + "\n% cached")
+    Resume.objects.filter(id=resume.id).update(
+        cached_latex="% renderer-v2\n" + first + "\n% cached"
+    )
     resume.refresh_from_db()
     assert renderer.assemble_resume_latex(resume).endswith("% cached")
 

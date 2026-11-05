@@ -224,7 +224,7 @@ def assemble_resume_latex(resume) -> str:
     """
     cache_marker = "% renderer-v2"
     if resume.latex_cache_valid and resume.cached_latex and cache_marker in resume.cached_latex:
-        return resume.cached_latex
+        return resume.cached_latex.removeprefix(f"{cache_marker}\n")
 
     from resume_renderer.schemas.converter_registry import get_converter
     from resume_renderer.services.styling import FONTS, build_spacing_setup, resolve_style
@@ -295,11 +295,8 @@ def assemble_resume_latex(resume) -> str:
             f"Unfilled LaTeX placeholder '{leftover.group()}' remains in the final document. "
             "Ensure seed_templates has been run and IITB_PREAMBLE contains all required placeholders."
         )
-    # Stamp the cache marker so cached LaTeX is actually reused.
-    if cache_marker not in full_latex:
-        full_latex = f"{cache_marker}\n{full_latex}"
-
-    resume.cached_latex = full_latex
+    # The marker lives only in the cached copy, so returned LaTeX stays byte-identical.
+    resume.cached_latex = f"{cache_marker}\n{full_latex}"
     resume.latex_cache_valid = True
     resume.save(update_fields=["cached_latex", "latex_cache_valid"])
     return full_latex

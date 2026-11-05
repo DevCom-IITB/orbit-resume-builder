@@ -47,6 +47,10 @@ export const GithubAPIInstance = axios.create({
 interface RawKeyName {
     key: string
     display_name: string
+    font_default?: string
+    accent_default?: string
+    line_spacing_default?: string
+    word_spacing_default?: string
 }
 
 interface RawVisualTheme extends RawKeyName {
@@ -89,6 +93,18 @@ interface RawResume extends RawResumeListItem {
 }
 
 interface RawTemplate extends RawKeyName {
+    default_theme_key?: string
+    fonts?: { key: string; label: string }[]
+    accents?: string[]
+    line_spacings?: string[]
+    word_spacings?: string[]
+    sections?: {
+        key: string
+        display_name: string
+        is_default: boolean
+        is_required: boolean
+        default_order: number
+    }[]
     family: string
     domain: string
     max_pages: number | null
