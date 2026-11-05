@@ -1,12 +1,13 @@
 export type GenerationStatus = 'pending' | 'generating' | 'done' | 'failed'
 
 export interface SectionEntry {
-    id: string
-    order: number
-    rawInput: string
-    // Section-specific JSON (shape depends on the section type's schema)
-    content: unknown
-    generationStatus: GenerationStatus
+  id: string
+  order: number
+  rawInput: string
+  content: any | null
+  generationStatus: GenerationStatus
+  improvementSuggestion?: string
+  improvementExample?: string
 }
 
 export interface SectionType {
