@@ -230,3 +230,32 @@ class SecurityEvent(models.Model):
 
     def __str__(self):
         return f"[{self.severity.upper()}] {self.event_type} - {self.ldap_id} ({self.created_at})"
+
+
+class ShareLink(models.Model):
+    """A secret read-only link to one resume. One live link per resume."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    resume = models.OneToOneField(Resume, on_delete=models.CASCADE, related_name="share_link")
+    token = models.CharField(max_length=64, unique=True, db_index=True)
+    allow_comments = models.BooleanField(default=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def is_live(self) -> bool:
+        from django.utils import timezone
+
+        return self.expires_at is None or self.expires_at > timezone.now()
+
+
+class ReviewComment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    resume = models.ForeignKey(Resume, on_delete=models.CASCADE, related_name="comments")
+    author_name = models.CharField(max_length=80)
+    section_key = models.CharField(max_length=64, blank=True, default="")
+    text = models.TextField(max_length=1000)
+    resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]

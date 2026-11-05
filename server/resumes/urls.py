@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .sharing import CommentResolve, ShareManage, SharedComment, SharedView
 from .views import (
     AiUsageView,
     EntryDetail,
@@ -30,6 +31,8 @@ urlpatterns = [
     path("", ResumeListCreate.as_view()),
     path("<uuid:resume_id>/", ResumeDetail.as_view()),
     path("<uuid:resume_id>/duplicate/", ResumeDuplicate.as_view()),
+    path("<uuid:resume_id>/share/", ShareManage.as_view()),
+    path("<uuid:resume_id>/comments/<uuid:comment_id>/", CommentResolve.as_view()),
     path("<uuid:resume_id>/versions/", VersionList.as_view()),
     path("<uuid:resume_id>/versions/<uuid:version_id>/restore/", VersionRestore.as_view()),
     path("<uuid:resume_id>/render/", RenderResumeView.as_view()),
@@ -54,4 +57,9 @@ urlpatterns = [
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/generate/",
         GenerateEntryView.as_view(),
     ),
+]
+
+shared_urlpatterns = [
+    path("<str:token>/", SharedView.as_view()),
+    path("<str:token>/comments/", SharedComment.as_view()),
 ]
