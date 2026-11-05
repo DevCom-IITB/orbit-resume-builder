@@ -37,7 +37,7 @@ class _Provider:
         self.client = OpenAI(
             api_key=api_key,
             base_url=base_url,
-            timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "90")),
+            timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "45")),
             max_retries=1,
         )
 
