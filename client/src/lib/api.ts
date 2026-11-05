@@ -355,13 +355,22 @@ export async function deleteSection(
 export async function addEntry(
     resumeId: string,
     sectionId: string,
-    rawInput = ''
+    rawInput = '',
+    content?: unknown
 ): Promise<SectionEntry> {
     const res = await APIInstance.post(
         `/api/resumes/${resumeId}/sections/${sectionId}/entries/`,
-        { raw_input: rawInput }
+        { raw_input: rawInput, content }
     )
     return mapEntry(res.data)
+}
+
+/** Text from an uploaded PDF, DOCX or text resume. No AI involved. */
+export async function extractResumeText(file: File): Promise<string> {
+    const form = new FormData()
+    form.append('file', file)
+    const res = await APIInstance.post('/api/resumes/import/extract/', form)
+    return res.data.text as string
 }
 
 export async function updateEntry(
