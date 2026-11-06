@@ -208,3 +208,21 @@ def test_a_job_is_private_to_its_owner(client, settings):
     other = get_user_model().objects.create_user(username="mallory", password="x")
     job = Job.objects.create(owner=other, kind="generate")
     assert client.get(f"/api/resumes/jobs/{job.id}/").status_code == 404
+
+
+def test_a_single_object_from_the_model_is_wrapped_into_a_list(client, monkeypatch):
+    class FakeLLMClient:
+        def generate_json(self, prompt):
+            return {"title": "Orbit", "organization": "DevCom", "summary": "Tech: Django",
+                    "timeline": "2025", "bullets": ["Built it."]}
+
+    monkeypatch.setattr("resumes.views.LLMClient", FakeLLMClient)
+    monkeypatch.setattr("resumes.views.fit_bullets_in_content", lambda content, key, llm: content)
+
+    resume = _create_resume(client)
+    section = _section(resume, "key_projects")
+    base = f"/api/resumes/{resume['id']}/sections/{section['id']}/entries/"
+    entry = client.post(base, {"raw_input": "orbit resume builder"}, format="json").json()
+    resp = client.post(f"{base}{entry['id']}/generate/")
+    assert resp.status_code == 200, resp.content
+    assert isinstance(resp.json()["content"], list)

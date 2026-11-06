@@ -910,6 +910,11 @@ class GenerateEntryView(APIView):
 
             # 5. Validate output against expected JSON schema and classify content
             generated_content = response_data["generated_content"]
+            # Models sometimes return one entry as a bare object, not a one-item list.
+            if (stdef.json_schema or {}).get("type") == "array" and isinstance(
+                generated_content, dict
+            ):
+                generated_content = [generated_content]
             is_valid, is_empty, err_msg = validate_and_classify_llm_output(
                 generated_content, stdef.json_schema, stdef.key
             )
