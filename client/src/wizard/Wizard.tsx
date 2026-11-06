@@ -1,3 +1,7 @@
+import artWrite from '../assets/svg/intro-page-1.svg'
+import artAi from '../assets/svg/intro-page-2.svg'
+import artEdit from '../assets/svg/intro-page-3.svg'
+import artPdf from '../assets/svg/intro-page-4.svg'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -492,12 +496,17 @@ function Wizard() {
                             full first draft.
                         </p>
                         {mode === 'choose' && (
-                            <div className="wz-grid">
+                            <div className="wz-grid wz-grid--four">
                                 <button
                                     type="button"
                                     className="wz-tile"
                                     onClick={() => setStep(2)}
                                 >
+                                    <img
+                                        className="wz-tile__art"
+                                        src={artWrite}
+                                        alt=""
+                                    />
                                     <strong>Start fresh</strong>
                                     <span>
                                         Answer a few simple questions, one at a
@@ -509,6 +518,11 @@ function Wizard() {
                                     className="wz-tile"
                                     onClick={useExample}
                                 >
+                                    <img
+                                        className="wz-tile__art"
+                                        src={artEdit}
+                                        alt=""
+                                    />
                                     <strong>Edit an example</strong>
                                     <span>
                                         Fill in a sample resume and change it to
@@ -520,6 +534,11 @@ function Wizard() {
                                     className="wz-tile"
                                     onClick={() => setMode('upload')}
                                 >
+                                    <img
+                                        className="wz-tile__art"
+                                        src={artPdf}
+                                        alt=""
+                                    />
                                     <strong>Upload my old resume</strong>
                                     <span>
                                         PDF or Word. AI reads it and fills the
@@ -531,6 +550,11 @@ function Wizard() {
                                     className="wz-tile"
                                     onClick={() => setMode('paste')}
                                 >
+                                    <img
+                                        className="wz-tile__art"
+                                        src={artAi}
+                                        alt=""
+                                    />
                                     <strong>Paste text</strong>
                                     <span>
                                         Paste your resume or LaTeX and AI sorts
@@ -1270,7 +1294,9 @@ function Wizard() {
             </header>
 
             <div className={`wz-main${showPreview ? ' wz-main--split' : ''}`}>
-                <section className="wz-pane">
+                <section
+                    className={`wz-pane${current.key === 'goal' || current.key === 'start' ? ' wz-pane--wide' : ''}`}
+                >
                     {body}
                     {error && (
                         <p className="wz-error" role="alert">
