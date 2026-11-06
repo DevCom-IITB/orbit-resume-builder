@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+    bulletFeedback,
     completeness,
     emptyData,
     headerContent,
@@ -29,7 +30,7 @@ describe('wizard model', () => {
         }
         expect(headerContent(d.basics).name).toBe('Jane')
         expect(headerContent(d.basics).institution).toBe('IIT Bombay')
-        expect(mainEducationRow(d.basics).year).toBe('2028 (Expected)')
+        expect(mainEducationRow(d.basics).year).toBe('2028')
         expect(isIitb(d.basics.college)).toBe(true)
         expect(isIitb('NIT Trichy')).toBe(false)
     })
@@ -61,5 +62,19 @@ describe('wizard model', () => {
         }
         expect(completeness(d)).toBeGreaterThan(0)
         expect(nextBestStep(d)).toMatch(/project/)
+    })
+})
+
+describe('bulletFeedback', () => {
+    it('flags short points and missing numbers', () => {
+        const tips = bulletFeedback(['Made a website'])
+        expect(tips.join(' ')).toMatch(/second point/)
+        expect(tips.join(' ')).toMatch(/very short/)
+        expect(tips.join(' ')).toMatch(/number/)
+    })
+    it('is quiet for full points with a number', () => {
+        const l =
+            'Built a React dashboard that cut report time for 120 students by half using cached queries'
+        expect(bulletFeedback([l, l])).toEqual([])
     })
 })

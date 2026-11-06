@@ -1203,6 +1203,18 @@ class VersionRestore(APIView):
         return Response(ResumeDetailSerializer(resume).data)
 
 
+def _source_link(request):
+    """Builds a short-lived signed link to the senior's original resume PDF."""
+    from django.core import signing
+    from django.urls import reverse
+
+    def link(snippet):
+        sig = signing.dumps(str(snippet.source_id), salt="reference-resume")
+        return request.build_absolute_uri(reverse("reference-resume-file")) + f"?sig={sig}"
+
+    return link
+
+
 class ExamplesView(APIView):
     """Anonymised snippets from seniors' resumes that resemble what the student wrote."""
 
@@ -1218,7 +1230,42 @@ class ExamplesView(APIView):
         query = request.query_params.get("q") or entry.raw_input or ""
         department = (request.query_params.get("department") or "")[:128]
         key = "key_projects" if section.section_type.key == "other_projects" else section.section_type.key
-        return Response({"results": find_examples(key, query[:1500], department)})
+        return Response({"results": find_examples(key, query[:1500], department, link=_source_link(request))})
+
+
+class SectionExamplesView(APIView):
+    """Same as ExamplesView, but by section key, so the wizard can ask before an entry is saved."""
+
+    @token_required
+    def get(self, request):
+        from rag.snippets import find_examples
+
+        key = (request.query_params.get("section") or "")[:64]
+        if key == "other_projects":
+            key = "key_projects"
+        query = (request.query_params.get("q") or "")[:1500]
+        department = (request.query_params.get("department") or "")[:128]
+        return Response({"results": find_examples(key, query, department, link=_source_link(request))})
+
+
+class ReferenceResumeFile(APIView):
+    """Opens a senior's resume PDF from a signed link (a new tab cannot send the auth header)."""
+
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    def get(self, request):
+        from django.core import signing
+        from django.http import FileResponse, Http404
+
+        from rag.models import ReferenceResume
+
+        try:
+            rid = signing.loads(request.query_params.get("sig", ""), salt="reference-resume", max_age=1800)
+            ref = ReferenceResume.objects.get(id=rid)
+            return FileResponse(ref.resume_file.open("rb"), content_type="application/pdf")
+        except (signing.BadSignature, ReferenceResume.DoesNotExist, ValueError, OSError):
+            raise Http404
 
 
 class JobStatus(APIView):

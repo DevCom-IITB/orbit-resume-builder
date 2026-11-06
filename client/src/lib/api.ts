@@ -997,7 +997,23 @@ export interface ExampleSnippet {
     domain: string
     seasonYear: string
     isSample: boolean
+    /** Signed link to the senior's original PDF; empty for sample snippets. */
+    sourceUrl: string
 }
+
+const mapExamples = (data: {
+    results: Array<Record<string, unknown>>
+}): ExampleSnippet[] =>
+    data.results.map((r) => ({
+        id: r.id as string,
+        title: r.title as string,
+        text: r.text as string,
+        department: r.department as string,
+        domain: r.domain as string,
+        seasonYear: r.season_year as string,
+        isSample: Boolean(r.is_sample),
+        sourceUrl: (r.source_url as string) || '',
+    }))
 
 /** Anonymised snippets from seniors' resumes that resemble the student's notes. */
 export async function getExamples(
@@ -1008,17 +1024,19 @@ export async function getExamples(
 ): Promise<ExampleSnippet[]> {
     const res = await APIInstance.get(
         `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/examples/`,
-        {
-            params: { q: query },
-        }
+        { params: { q: query } }
     )
-    return (res.data.results as Array<Record<string, unknown>>).map((r) => ({
-        id: r.id as string,
-        title: r.title as string,
-        text: r.text as string,
-        department: r.department as string,
-        domain: r.domain as string,
-        seasonYear: r.season_year as string,
-        isSample: Boolean(r.is_sample),
-    }))
+    return mapExamples(res.data)
+}
+
+/** Same, by section key, for the wizard (works before an entry is saved). */
+export async function getSectionExamples(
+    sectionKey: string,
+    query: string,
+    department = ''
+): Promise<ExampleSnippet[]> {
+    const res = await APIInstance.get('/api/resumes/examples/', {
+        params: { section: sectionKey, q: query, department },
+    })
+    return mapExamples(res.data)
 }

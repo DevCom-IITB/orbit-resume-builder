@@ -87,6 +87,11 @@ export default function ExamplesPanel({
                         </span>
                     </div>
                     <p>{e.text}</p>
+                    {e.sourceUrl && (
+                        <a href={e.sourceUrl} target="_blank" rel="noreferrer">
+                            Open this resume ↗
+                        </a>
+                    )}
                 </div>
             ))}
         </div>

@@ -168,7 +168,7 @@ export function mainEducationRow(b: Basics) {
         examination: b.degree.trim(),
         university: b.college.trim(),
         institute: b.college.trim(),
-        year: b.gradYear.trim() ? `${b.gradYear.trim()} (Expected)` : '',
+        year: b.gradYear.trim(),
         cpi: b.cpi.trim(),
     }
 }
@@ -284,4 +284,65 @@ export function nextBestStep(d: WizardData): string {
         return 'Add a rank, scholarship or award if you have one.'
     if (!d.pors.some(porFilled)) return 'Add a club, team or council role.'
     return 'Looking good. Review it and download.'
+}
+
+/** Plain-language feedback on a list of bullet lines. Aim: 2 to 4 points, each filling one to two lines of the page. */
+export function bulletFeedback(
+    lines: string[],
+    kind: 'bullets' | 'achievement' = 'bullets'
+): string[] {
+    const ls = lines.map((l) => l.trim()).filter(Boolean)
+    const tips: string[] = []
+    if (kind === 'achievement') {
+        const t = ls[0] ?? ''
+        if (!t) return ['Write what you achieved.']
+        if (t.length < 30)
+            tips.push(
+                'This is very short. Add the exam or contest, your rank or score, and how many took part.'
+            )
+        if (!/\d/.test(t))
+            tips.push('Add a rank, score or percentile if you have one.')
+        return tips
+    }
+    if (ls.length === 0)
+        return ['Write at least two points about what you did.']
+    if (ls.length < 2)
+        tips.push(
+            'Add a second point. Two to four points per entry fill the page well.'
+        )
+    ls.forEach((l, i) => {
+        const w = l.split(/\s+/).length
+        if (w < 10)
+            tips.push(
+                `Point ${i + 1} is very short (${w} words). Say what you built, how, and what came out of it.`
+            )
+        else if (l.length < 75)
+            tips.push(
+                `Point ${i + 1} fills less than one line. Add a detail or a number.`
+            )
+    })
+    if (!ls.some((l) => /\d/.test(l)))
+        tips.push(
+            'Add a number if you know one: users, speed, accuracy, team size.'
+        )
+    return tips
+}
+
+/** Pulls plain text out of whatever the AI returned for an entry. */
+export function entryText(content: unknown): string {
+    const item = (Array.isArray(content) ? content[0] : content) as
+        | Record<string, unknown>
+        | undefined
+    if (!item) return ''
+    const b = item.bullets
+    if (Array.isArray(b))
+        return b
+            .map((x) =>
+                typeof x === 'string'
+                    ? x
+                    : String((x as { text?: string })?.text ?? '')
+            )
+            .filter(Boolean)
+            .join('\n')
+    return typeof item.text === 'string' ? item.text : ''
 }

@@ -521,3 +521,54 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Per-entry AI help */
+.wz-assist {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed #c5c5c7;
+}
+.wz-assist__tips {
+    margin: 10px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+    color: #7a4b00;
+}
+.wz-assist__tips .wz-assist__ok {
+    color: #15803d;
+    list-style: none;
+    margin-left: -18px;
+}
+.wz-assist__err {
+    color: #b91c1c;
+    font-size: 13px;
+    margin: 8px 0 0;
+}
+.wz-assist__examples {
+    margin-top: 10px;
+    display: grid;
+    gap: 8px;
+}
+.wz-assist__ex {
+    background: #e5eeff;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    display: grid;
+    gap: 4px;
+}
+.wz-assist__ex p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+.wz-assist__ex span {
+    color: #555;
+    font-size: 12px;
+}
+.wz-assist__ex a {
+    color: #3a4fc6;
+    font-weight: 500;
+}
+.wz-assist {
+    flex: 1 0 100%;
+}

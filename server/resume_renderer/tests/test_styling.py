@@ -263,7 +263,7 @@ def test_validate_patch_rejects_spacing_not_in_options():
         validate_style_patch({"line_spacing": "1.07"}, t)
 
     with pytest.raises(drf_serializers.ValidationError):
-        validate_style_patch({"word_spacing": "2.00"}, t)
+        validate_style_patch({"word_spacing": "9.99"}, t)
 
 
 def test_validate_patch_rejects_non_numeric_spacing():

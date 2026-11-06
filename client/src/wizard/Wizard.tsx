@@ -34,6 +34,7 @@ import {
     type PorCard,
     type ProjectCard,
     type WizardData,
+    entryText,
 } from './model'
 import {
     ensureResume,
@@ -42,6 +43,7 @@ import {
     type SyncPart,
     type SyncState,
 } from './sync'
+import EntryAssist from './EntryAssist'
 import TemplateGallery from '../components/editor-panel/TemplateGallery'
 import './wizard.css'
 
@@ -406,6 +408,37 @@ function Wizard() {
             })),
         }))
         setStep(2)
+    }
+
+    /** Saves one card, asks the AI to polish it, and returns the new text for that card. */
+    const improveEntry = async (
+        part: SyncPart,
+        prefix: 'kp' | 'op' | 'po' | 'ex' | 'ac',
+        sectionKey: string,
+        id: string
+    ): Promise<string> => {
+        try {
+            if (!sync.current.resumeId)
+                throw new Error('Finish the first step to set up your resume.')
+            await syncPart(sync.current, data, part)
+            const entryId = sync.current.entryIds[`${prefix}:${id}`]
+            if (!entryId)
+                throw new Error('Write a few words first, then try again.')
+            const out = await generateEntry(
+                sync.current.resumeId,
+                sync.current.sectionIds[sectionKey],
+                entryId
+            )
+            void refreshPreview()
+            return entryText(out.content)
+        } catch (err) {
+            if (err instanceof LLMGenerationError && err.payload.retryAfter)
+                throw new Error(
+                    `${err.payload.message} Try again in ${Math.ceil(err.payload.retryAfter / 60)} min.`,
+                    { cause: err }
+                )
+            throw err instanceof Error ? err : new Error(errorText(err))
+        }
     }
 
     const polishAll = async () => {
@@ -877,6 +910,28 @@ function Wizard() {
                                         hint="Say what you built, how, and any number you know: users, speed, accuracy. Do not invent numbers."
                                     />
                                 </div>
+                                <EntryAssist
+                                    sectionKey={
+                                        key === 'keyProjects'
+                                            ? 'key_projects'
+                                            : 'other_projects'
+                                    }
+                                    text={p.details}
+                                    query={`${p.title} ${p.tech} ${p.details}`}
+                                    onImprove={() =>
+                                        improveEntry(
+                                            key === 'keyProjects'
+                                                ? 'keyProjects'
+                                                : 'otherProjects',
+                                            key === 'keyProjects' ? 'kp' : 'op',
+                                            key === 'keyProjects'
+                                                ? 'key_projects'
+                                                : 'other_projects',
+                                            p.id
+                                        )
+                                    }
+                                    onApply={(t) => upd(i, { details: t })}
+                                />
                             </div>
                         ))}
                         <button
@@ -1013,6 +1068,28 @@ function Wizard() {
                                         )
                                     }
                                 />
+                                <EntryAssist
+                                    sectionKey="scholastic_achievements"
+                                    kind="achievement"
+                                    text={a.text}
+                                    query={a.text}
+                                    onImprove={() =>
+                                        improveEntry(
+                                            'achievements',
+                                            'ac',
+                                            'scholastic_achievements',
+                                            a.id
+                                        )
+                                    }
+                                    onApply={(t) =>
+                                        set(
+                                            'achievements',
+                                            data.achievements.map((x, j) =>
+                                                j === i ? { ...x, text: t } : x
+                                            )
+                                        )
+                                    }
+                                />
                             </div>
                         ))}
                         <button
@@ -1090,6 +1167,20 @@ function Wizard() {
                                         }
                                     />
                                 </div>
+                                <EntryAssist
+                                    sectionKey="positions_of_responsibility"
+                                    text={p.details}
+                                    query={`${p.role} ${p.org} ${p.details}`}
+                                    onImprove={() =>
+                                        improveEntry(
+                                            'pors',
+                                            'po',
+                                            'positions_of_responsibility',
+                                            p.id
+                                        )
+                                    }
+                                    onApply={(t) => upd(i, { details: t })}
+                                />
                             </div>
                         ))}
                         <button
@@ -1178,6 +1269,20 @@ function Wizard() {
                                         onChange={(v) => upd(i, { details: v })}
                                     />
                                 </div>
+                                <EntryAssist
+                                    sectionKey="professional_experience"
+                                    text={e.details}
+                                    query={`${e.title} ${e.org} ${e.details}`}
+                                    onImprove={() =>
+                                        improveEntry(
+                                            'experience',
+                                            'ex',
+                                            'professional_experience',
+                                            e.id
+                                        )
+                                    }
+                                    onApply={(t) => upd(i, { details: t })}
+                                />
                             </div>
                         ))}
                         <button

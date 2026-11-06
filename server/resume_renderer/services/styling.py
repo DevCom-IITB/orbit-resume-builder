@@ -49,8 +49,8 @@ FONT_LABELS: dict[str, str] = {
 DEFAULT_FONT = "lmodern"
 DEFAULT_ACCENT = "#4B41C8"  # RGB(75, 65, 200) — preserves original output
 
-DEFAULT_LINE_OPTIONS = ["0.85", "0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20", "1.30"]
-DEFAULT_WORD_OPTIONS = ["0.80", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.40", "1.60"]
+DEFAULT_LINE_OPTIONS = ["0.70", "0.75", "0.80", "0.85", "0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20", "1.30", "1.40", "1.50", "1.70", "2.00"]
+DEFAULT_WORD_OPTIONS = ["0.50", "0.60", "0.70", "0.80", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.40", "1.60", "1.80", "2.00", "2.50", "3.00"]
 DEFAULT_LINE_SPACING = "1.00"
 DEFAULT_WORD_SPACING = "1.00"
 
@@ -176,9 +176,9 @@ def validate_template_style_config(template_config: dict) -> None:
     - font_default: must be in font_options
     - accent_options: non-empty list of valid #RRGGBB hex colours
     - accent_default: must be in accent_options
-    - line_spacing_options: non-empty list of 1 to 9 valid decimals
+    - line_spacing_options: non-empty list of 1 to 20 valid decimals
     - line_spacing_default: must be in line_spacing_options
-    - word_spacing_options: non-empty list of 1 to 9 valid decimals
+    - word_spacing_options: non-empty list of 1 to 20 valid decimals
     - word_spacing_default: must be in word_spacing_options
     """
     if not isinstance(template_config, dict):
@@ -217,9 +217,9 @@ def validate_template_style_config(template_config: dict) -> None:
     # Line spacing validation
     line_options = template_config.get("line_spacing_options")
     if line_options is not None:
-        if not isinstance(line_options, list) or len(line_options) < 1 or len(line_options) > 9:
+        if not isinstance(line_options, list) or len(line_options) < 1 or len(line_options) > 20:
             raise ValueError(
-                f"line_spacing_options must be a list of 1 to 9 items, got {line_options}"
+                f"line_spacing_options must be a list of 1 to 20 items, got {line_options}"
             )
         for opt in line_options:
             if isinstance(opt, bool):
@@ -239,9 +239,9 @@ def validate_template_style_config(template_config: dict) -> None:
     # Word spacing validation
     word_options = template_config.get("word_spacing_options")
     if word_options is not None:
-        if not isinstance(word_options, list) or len(word_options) < 1 or len(word_options) > 9:
+        if not isinstance(word_options, list) or len(word_options) < 1 or len(word_options) > 20:
             raise ValueError(
-                f"word_spacing_options must be a list of 1 to 9 items, got {word_options}"
+                f"word_spacing_options must be a list of 1 to 20 items, got {word_options}"
             )
         for opt in word_options:
             if isinstance(opt, bool):

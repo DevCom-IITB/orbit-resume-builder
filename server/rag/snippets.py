@@ -40,7 +40,7 @@ def snippets_from_resume_text(resume_text: str, section_keys=("key_projects", "p
     return out
 
 
-def find_examples(section_key: str, query: str, department: str = "", limit: int = 3) -> list:
+def find_examples(section_key: str, query: str, department: str = "", limit: int = 3, link=None) -> list:
     """The `limit` snippets most similar to what the student wrote, same section only."""
     pool = list(ReferenceSnippet.objects.filter(section_key=section_key))
     if not pool:
@@ -65,6 +65,7 @@ def find_examples(section_key: str, query: str, department: str = "", limit: int
             "domain": s.domain,
             "season_year": s.season_year,
             "is_sample": s.is_sample,
+            "source_url": link(s) if link and s.source_id else "",
         }
         for s, _ in ranked[:limit]
     ]

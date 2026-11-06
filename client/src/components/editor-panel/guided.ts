@@ -122,7 +122,7 @@ export const GUIDES: Record<string, Guide> = {
         ],
     },
     education: {
-        example: 'B.Tech., IIT Bombay, 2028 (Expected), CPI 8.9/10.',
+        example: 'B.Tech., IIT Bombay, 2028, CPI 8.9/10.',
         questions: [
             {
                 label: 'Degree or exam, and where?',
@@ -130,7 +130,7 @@ export const GUIDES: Record<string, Guide> = {
             },
             {
                 label: 'Year, and your marks?',
-                hint: '2028 (Expected), 8.9/10.',
+                hint: '2028, 8.9/10.',
             },
         ],
     },

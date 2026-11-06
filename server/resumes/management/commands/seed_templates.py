@@ -355,11 +355,11 @@ IITB_MANIFEST = [
     ("header",                        True,  True, 0),
     ("education",                     True,  True, 1),
     ("scholastic_achievements",       True,  False, 2),
-    ("courses",                       True,  False, 3),
-    ("professional_experience",       False,  False, 4),
-    ("key_projects",                  True,  False, 5),
-    ("other_projects",                True,  False, 6),
-    ("positions_of_responsibility",   True,  False, 7),
+    ("professional_experience",       False,  False, 3),
+    ("key_projects",                  True,  False, 4),
+    ("other_projects",                True,  False, 5),
+    ("positions_of_responsibility",   True,  False, 6),
+    ("courses",                       True,  False, 7),
     ("technical_skills",              True,  False, 8),
 ]
 
@@ -401,9 +401,9 @@ JAKE_MANIFEST = [
 
 
 DEFAULT_SPACING_CONFIG = {
-    "line_spacing_options": ["0.85", "0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20", "1.30"],
+    "line_spacing_options": ["0.70", "0.75", "0.80", "0.85", "0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20", "1.30", "1.40", "1.50", "1.70", "2.00"],
     "line_spacing_default": "1.00",
-    "word_spacing_options": ["0.80", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.40", "1.60"],
+    "word_spacing_options": ["0.50", "0.60", "0.70", "0.80", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.40", "1.60", "1.80", "2.00", "2.50", "3.00"],
     "word_spacing_default": "1.00",
 }
 

@@ -6,6 +6,8 @@ from .views import (
     EntryDetail,
     JobStatus,
     ExamplesView,
+    ReferenceResumeFile,
+    SectionExamplesView,
     ExtractResumeTextView,
     FollowupQuestionsView,
     RewriteBulletView,
@@ -56,6 +58,8 @@ urlpatterns = [
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/rewrite/",
         RewriteBulletView.as_view(),
     ),
+    path("examples/", SectionExamplesView.as_view()),
+    path("reference-resume/", ReferenceResumeFile.as_view(), name="reference-resume-file"),
     path(
         "<uuid:resume_id>/sections/<uuid:section_id>/entries/<uuid:entry_id>/examples/",
         ExamplesView.as_view(),
