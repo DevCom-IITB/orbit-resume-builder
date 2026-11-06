@@ -138,7 +138,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                     !original._retry
                 ) {
                     original._retry = true
-                    const newToken = await requestTokenFromParent()
+                    const failed = String(
+                        original.headers?.['Authorization'] ?? ''
+                    ).replace('Bearer ', '')
+                    let newToken = await requestTokenFromParent()
+                    // Local dev: a stale/foreign REACH token must not lock us out.
+                    if (DEV_TOKEN && (!newToken || newToken === failed)) {
+                        newToken = DEV_TOKEN
+                    }
                     if (newToken) {
                         setToken(newToken)
                         original.headers['Authorization'] = `Bearer ${newToken}`
