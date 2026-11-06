@@ -1,4 +1,7 @@
 .wz {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     --wz-blue: #3a4fc6;
     --wz-ink: #111827;
     --wz-muted: #5b6272;

@@ -1265,6 +1265,7 @@ body {
 /* Layout: split editor and viewer side-by-side */
 /* 1. Lock the main container to the screen height */
 .editor-page {
+    width: 100%;
     display: flex;
     gap: 16px;
     width: 100%;
