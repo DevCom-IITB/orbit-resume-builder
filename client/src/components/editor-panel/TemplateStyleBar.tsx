@@ -294,15 +294,8 @@ const TEMPLATE_DEFAULTS: Record<
     },
 }
 
-const DEFAULT_SPACING_OPTIONS = [
-    '0.90',
-    '0.95',
-    '1.00',
-    '1.05',
-    '1.10',
-    '1.15',
-    '1.20',
-]
+const DEFAULT_LINE_OPTIONS = ['0.85','0.90','0.95','1.00','1.05','1.10','1.15','1.20','1.30']
+const DEFAULT_WORD_OPTIONS = ['0.80','0.90','1.00','1.05','1.10','1.15','1.20','1.40','1.60']
 
 export interface TemplateStyleBarProps {
     resume: Resume
@@ -364,9 +357,9 @@ export default function TemplateStyleBar({
         fontDefault: resume.template?.fontDefault || initialDefaults.font,
         accents: [],
         accentDefault: resume.template?.accentDefault || initialDefaults.accent,
-        lineSpacings: DEFAULT_SPACING_OPTIONS,
+        lineSpacings: DEFAULT_LINE_OPTIONS,
         lineSpacingDefault: '1.00',
-        wordSpacings: DEFAULT_SPACING_OPTIONS,
+        wordSpacings: DEFAULT_WORD_OPTIONS,
         wordSpacingDefault: '1.00',
     })
 

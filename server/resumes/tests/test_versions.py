@@ -77,3 +77,21 @@ def test_cannot_restore_someone_elses_version(ctx):
     other = APIClient()
     other.force_authenticate(user=get_user_model().objects.create_user(username="dave", password="x"))
     assert other.post(f"{base}/versions/{vid}/restore/", format="json").status_code == 404
+
+
+def test_history_older_than_a_day_is_dropped(ctx):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from resumes.models import Version
+
+    client, resume, section, base = ctx
+    _entry(client, base, section, "A")
+    old = Version.objects.filter(resume_id=resume["id"]).first()
+    Version.objects.filter(id=old.id).update(created_at=timezone.now() - timedelta(hours=25))
+
+    listed = client.get(f"{base}/versions/").json()["results"]
+
+    assert str(old.id) not in [v["id"] for v in listed]
+    assert not Version.objects.filter(id=old.id).exists()

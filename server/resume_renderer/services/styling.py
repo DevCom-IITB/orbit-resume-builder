@@ -49,7 +49,8 @@ FONT_LABELS: dict[str, str] = {
 DEFAULT_FONT = "lmodern"
 DEFAULT_ACCENT = "#4B41C8"  # RGB(75, 65, 200) — preserves original output
 
-DEFAULT_SPACING_OPTIONS = ["0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20"]
+DEFAULT_LINE_OPTIONS = ["0.85", "0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20", "1.30"]
+DEFAULT_WORD_OPTIONS = ["0.80", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.40", "1.60"]
 DEFAULT_LINE_SPACING = "1.00"
 DEFAULT_WORD_SPACING = "1.00"
 
@@ -280,9 +281,9 @@ def get_style_options(template) -> dict:
         "accents": accents,
         "font_default": cfg.get("font_default", DEFAULT_FONT),
         "accent_default": cfg.get("accent_default", DEFAULT_ACCENT),
-        "line_spacings": cfg.get("line_spacing_options", DEFAULT_SPACING_OPTIONS),
+        "line_spacings": cfg.get("line_spacing_options", DEFAULT_LINE_OPTIONS),
         "line_spacing_default": cfg.get("line_spacing_default", DEFAULT_LINE_SPACING),
-        "word_spacings": cfg.get("word_spacing_options", DEFAULT_SPACING_OPTIONS),
+        "word_spacings": cfg.get("word_spacing_options", DEFAULT_WORD_OPTIONS),
         "word_spacing_default": cfg.get("word_spacing_default", DEFAULT_WORD_SPACING),
     }
 
@@ -310,8 +311,8 @@ def resolve_style(resume) -> dict:
     raw_font_options = cfg.get("font_options", list(FONTS.keys()))
     valid_font_options = [k for k in raw_font_options if k in FONTS] or list(FONTS.keys())
 
-    valid_line_options = cfg.get("line_spacing_options", DEFAULT_SPACING_OPTIONS)
-    valid_word_options = cfg.get("word_spacing_options", DEFAULT_SPACING_OPTIONS)
+    valid_line_options = cfg.get("line_spacing_options", DEFAULT_LINE_OPTIONS)
+    valid_word_options = cfg.get("word_spacing_options", DEFAULT_WORD_OPTIONS)
 
     stored = (resume.config_override or {}).get("style", {})
 

@@ -1176,6 +1176,7 @@ class VersionList(APIView):
         resume = _get_resume_or_404(resume_id, request.user)
         if not resume:
             return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        version_log.prune(resume)
         items = resume.versions.order_by("-created_at")[:40]
         return Response({"results": [version_log.summarize(v) for v in items]})
 

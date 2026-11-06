@@ -401,9 +401,9 @@ JAKE_MANIFEST = [
 
 
 DEFAULT_SPACING_CONFIG = {
-    "line_spacing_options": ["0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20"],
+    "line_spacing_options": ["0.85", "0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20", "1.30"],
     "line_spacing_default": "1.00",
-    "word_spacing_options": ["0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20"],
+    "word_spacing_options": ["0.80", "0.90", "1.00", "1.05", "1.10", "1.15", "1.20", "1.40", "1.60"],
     "word_spacing_default": "1.00",
 }
 

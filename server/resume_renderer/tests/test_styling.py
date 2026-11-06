@@ -11,7 +11,8 @@ from resume_renderer.services.styling import (
     DEFAULT_FONT,
     DEFAULT_LINE_SPACING,
     DEFAULT_WORD_SPACING,
-    DEFAULT_SPACING_OPTIONS,
+    DEFAULT_LINE_OPTIONS,
+    DEFAULT_WORD_OPTIONS,
     FONTS,
     _contrast_ratio_vs_white,
     _validate_hex,
@@ -155,9 +156,9 @@ def test_get_style_options_defaults():
     assert all(f["key"] in FONTS for f in opts["fonts"])
     assert opts["font_default"] == DEFAULT_FONT
     assert opts["accent_default"] == DEFAULT_ACCENT
-    assert opts["line_spacings"] == DEFAULT_SPACING_OPTIONS
+    assert opts["line_spacings"] == DEFAULT_LINE_OPTIONS
     assert opts["line_spacing_default"] == DEFAULT_LINE_SPACING
-    assert opts["word_spacings"] == DEFAULT_SPACING_OPTIONS
+    assert opts["word_spacings"] == DEFAULT_WORD_OPTIONS
     assert opts["word_spacing_default"] == DEFAULT_WORD_SPACING
 
 

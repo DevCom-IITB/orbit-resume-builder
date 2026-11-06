@@ -10,10 +10,18 @@ from .serializers import ResumeSnapshotSerializer
 
 MIN_GAP = timedelta(minutes=2)  # edits closer together share one snapshot
 KEEP = 40  # per resume
+MAX_AGE = timedelta(hours=24)  # history is only kept for a day
+
+
+def prune(resume: Resume) -> None:
+    """Drop history older than MAX_AGE."""
+    resume.versions.filter(created_at__lt=timezone.now() - MAX_AGE).delete()
+
 
 
 def snapshot(resume: Resume, user=None, force: bool = False):
     """Record the resume's current state. Skips when the last one is under MIN_GAP old."""
+    prune(resume)
     last = resume.versions.order_by("-created_at").first()
     if not force and last and timezone.now() - last.created_at < MIN_GAP:
         return None
