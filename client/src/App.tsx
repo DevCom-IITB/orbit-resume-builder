@@ -153,15 +153,7 @@ function App() {
     }
 
     return (
-        <div
-            className="editor-page"
-            style={{
-                display: 'flex',
-                gap: '16px',
-                height: '100vh',
-                overflow: 'hidden',
-            }}
-        >
+        <div className="editor-page">
             {!isViewerExpanded && (
                 <div className="editor-pane">
                     <EditorPanel
@@ -175,7 +167,7 @@ function App() {
                 </div>
             )}
 
-            <div className="viewer-pane" style={{ flex: 1 }}>
+            <div className="viewer-pane">
                 <ResumeViewer
                     pdfUrl={pdfUrl}
                     latexCode={latexCode}

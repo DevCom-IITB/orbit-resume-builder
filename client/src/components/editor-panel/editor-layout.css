@@ -1767,3 +1767,50 @@ body {
 .gallery-confirm p {
     margin: 4px 0;
 }
+
+/* Editor page shell: the editor column scrolls on its own, the viewer stays put. */
+.editor-page {
+    display: flex;
+    gap: 16px;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.editor-pane {
+    flex: 0 1 46%;
+    min-width: 340px;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding-bottom: 4rem; /* room to scroll the last section clear of the edge */
+    box-sizing: border-box;
+}
+
+.viewer-pane {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+}
+
+/* Narrow windows: stack, and let the whole page scroll. */
+@media (max-width: 900px) {
+    .editor-page {
+        flex-direction: column;
+        height: auto;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+    .editor-pane {
+        flex: none;
+        min-width: 0;
+        height: auto;
+        overflow: visible;
+    }
+    .viewer-pane {
+        flex: none;
+        height: 80vh;
+    }
+}
