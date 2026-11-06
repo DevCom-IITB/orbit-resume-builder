@@ -376,7 +376,10 @@ export async function addEntry(
 export async function extractResumeText(file: File): Promise<string> {
     const form = new FormData()
     form.append('file', file)
-    const res = await APIInstance.post('/api/resumes/import/extract/', form)
+    // The instance defaults to JSON, which makes axios flatten FormData and drop the file.
+    const res = await APIInstance.post('/api/resumes/import/extract/', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    })
     return res.data.text as string
 }
 
