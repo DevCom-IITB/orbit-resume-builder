@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ResumeSection from './resume-section'
 import TemplateStyleBar from './TemplateStyleBar'
 import { DndContext, type DragEndEvent } from '@dnd-kit/core'
@@ -8,7 +8,13 @@ import {
     arrayMove,
 } from '@dnd-kit/sortable'
 import './editor-layout.css'
-import { Pencil, ArrowLeft } from 'lucide-react'
+import {
+    ArrowLeft,
+    History,
+    LayoutTemplate,
+    Pencil,
+    SlidersHorizontal,
+} from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { Resume, SectionEntry } from '../../types/resume'
 import type {
@@ -20,7 +26,6 @@ import { updateSection, addEntry, getResume } from '../../lib/api'
 import type { Project } from '../../types/editor-panel/repos'
 import { AiQuotaPill, SavedIndicator } from './EditorStatus'
 import HistoryPanel from './HistoryPanel'
-import SharePanel from './SharePanel'
 import TemplateGallery from './TemplateGallery'
 
 // Maps section_type key → short label used in "Experience 1", "Project 2" etc.
@@ -74,9 +79,9 @@ const EditorPanel = ({
         resume.sections.map(toLocalSection)
     )
     const [fileName, setFileName] = useState(resume.title)
-    const [panel, setPanel] = useState<
-        'history' | 'share' | 'templates' | null
-    >(null)
+    const [panel, setPanel] = useState<'history' | 'templates' | null>(null)
+    const [styleOpen, setStyleOpen] = useState(false)
+    const pendingOrder = useRef<Promise<unknown>>(Promise.resolve())
     const [isSectionReorderEnabled, setSectionReorderEnabled] = useState(false)
 
     // Sync title when resume prop changes (e.g., after patch)
@@ -157,11 +162,13 @@ const EditorPanel = ({
         setSections(reordered)
 
         // Persist new order to server (optimistic — fire and forget)
-        reordered.forEach((section, idx) => {
-            updateSection(resume.id, section.id, { order: idx }).catch(
-                console.error
+        pendingOrder.current = Promise.all(
+            reordered.map((section, idx) =>
+                updateSection(resume.id, section.id, { order: idx }).catch(
+                    console.error
+                )
             )
-        })
+        )
     }
 
     // const handleImportRepos = (sectionKey: string, importedRepos: Project[]) => {
@@ -238,37 +245,48 @@ const EditorPanel = ({
         <div className="editor-panel">
             <div className="back-navigation">
                 <button
-                    className="back-to-resumes-button"
+                    type="button"
+                    className="rb-btn"
                     onClick={() => navigate('/home')}
                 >
-                    <ArrowLeft className="lucide-button-icon" />
-                    <span>Back to Resumes</span>
+                    <ArrowLeft size={15} />
+                    <span>My resumes</span>
                 </button>
                 <div className="editor-statusbar">
                     <SavedIndicator />
                     <AiQuotaPill />
-                    <button
-                        type="button"
-                        className="statusbar-btn"
-                        onClick={() => setPanel('templates')}
-                    >
-                        Templates
-                    </button>
-                    <button
-                        type="button"
-                        className="statusbar-btn"
-                        onClick={() => setPanel('history')}
-                    >
-                        History
-                    </button>
-                    <button
-                        type="button"
-                        className="statusbar-btn"
-                        onClick={() => setPanel('share')}
-                    >
-                        Share
-                    </button>
                 </div>
+            </div>
+            <div
+                className="rb-toolbar"
+                role="toolbar"
+                aria-label="Resume tools"
+            >
+                <button
+                    type="button"
+                    className="rb-btn"
+                    onClick={() => setPanel('templates')}
+                >
+                    <LayoutTemplate size={15} />
+                    <span>Templates</span>
+                </button>
+                <button
+                    type="button"
+                    className={`rb-btn${styleOpen ? ' is-on' : ''}`}
+                    onClick={() => setStyleOpen((o) => !o)}
+                    aria-expanded={styleOpen}
+                >
+                    <SlidersHorizontal size={15} />
+                    <span>Style</span>
+                </button>
+                <button
+                    type="button"
+                    className="rb-btn"
+                    onClick={() => setPanel('history')}
+                >
+                    <History size={15} />
+                    <span>History</span>
+                </button>
             </div>
             {panel === 'history' && (
                 <HistoryPanel
@@ -296,12 +314,6 @@ const EditorPanel = ({
                     }}
                 />
             )}
-            {panel === 'share' && (
-                <SharePanel
-                    resumeId={resume.id}
-                    onClose={() => setPanel(null)}
-                />
-            )}
 
             <TemplateStyleBar
                 resume={resume}
@@ -311,6 +323,7 @@ const EditorPanel = ({
                     setSections(newSections.map(toLocalSection))
                 }
                 onRenderStatusChange={onRenderStatusChange}
+                open={styleOpen}
             />
 
             <div className="resume-header">
@@ -329,7 +342,12 @@ const EditorPanel = ({
                 <button
                     className={`section-reorder-button ${isSectionReorderEnabled ? 'save' : 'edit'}`}
                     onClick={() => {
-                        if (!isSectionReorderEnabled) collapseAll()
+                        if (!isSectionReorderEnabled) {
+                            collapseAll()
+                        } else {
+                            // Finish saving the new order, then draw it.
+                            void pendingOrder.current.then(onRenderRequest)
+                        }
                         setSectionReorderEnabled((prev) => !prev)
                     }}
                 >

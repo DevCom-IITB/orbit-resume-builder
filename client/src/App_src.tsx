@@ -148,6 +148,8 @@ function App() {
                     latexCode={latexCode}
                     renderStatus={renderStatus}
                     isExpanded={isViewerExpanded}
+                    onRefresh={() => {}}
+                    onShare={() => {}}
                     onToggleExpand={() =>
                         setIsViewerExpanded(!isViewerExpanded)
                     }

@@ -63,7 +63,8 @@ body {
 .back-navigation {
     display: flex;
     align-items: center;
-    margin-bottom: -0.25rem;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .back-to-resumes-button {
@@ -1813,4 +1814,207 @@ body {
         flex: none;
         height: 80vh;
     }
+}
+
+/* ------------------------------------------------------------------
+   Toolbar buttons. Same palette as REACH: governer blue #3A4FC6,
+   zumthor #E5EEFF, hover #BFDBFE, 10px corners, Poppins 500.
+   ------------------------------------------------------------------ */
+.rb-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 0;
+    min-inline-size: 0;
+}
+
+.rb-btn,
+.rb-seg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: 'Poppins', 'Lato', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: #3a4fc6;
+    background: #fff;
+    border: 1px solid #c5c5c7;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.rb-btn {
+    padding: 8px 14px;
+    border-radius: 10px;
+}
+
+.rb-btn:hover:not(:disabled),
+.rb-seg:hover:not(:disabled) {
+    background: #e5eeff;
+    border-color: #bfdbfe;
+}
+
+.rb-btn.is-on {
+    background: #e5eeff;
+    border-color: #3a4fc6;
+}
+
+.rb-btn:focus-visible,
+.rb-seg:focus-visible,
+.rb-menu-item:focus-visible {
+    outline: 2px solid #3a4fc6;
+    outline-offset: 2px;
+}
+
+.rb-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.rb-btn--primary {
+    background: #3a4fc6;
+    border-color: #3a4fc6;
+    color: #fff;
+}
+
+.rb-btn--primary:hover:not(:disabled) {
+    background: #2f43ac;
+    border-color: #2f43ac;
+}
+
+/* Joined group (zoom, fit, full screen) */
+.rb-group {
+    display: inline-flex;
+    border-radius: 10px;
+    overflow: visible;
+}
+
+.rb-group > .rb-seg,
+.rb-group > .rb-menu-wrap > .rb-seg {
+    border-radius: 0;
+    padding: 8px 11px;
+    margin-inline-start: -1px;
+}
+
+.rb-group > .rb-seg:first-child {
+    border-radius: 10px 0 0 10px;
+    margin-inline-start: 0;
+}
+
+.rb-group > .rb-seg:last-child {
+    border-radius: 0 10px 10px 0;
+}
+
+.rb-seg--label {
+    min-inline-size: 7.5rem;
+}
+
+.rb-push {
+    margin-inline-start: auto;
+}
+
+.rb-menu-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+.rb-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    inset-inline-start: 0;
+    z-index: 30;
+    min-inline-size: 13rem;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #c5c5c7;
+    border-radius: 10px;
+    box-shadow: 0 10px 24px rgba(24, 26, 32, 0.12);
+}
+
+.rb-menu--right {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+
+.rb-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #1f2937;
+    font-family: 'Poppins', 'Lato', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+}
+
+.rb-menu-item:hover,
+.rb-menu-item.is-on {
+    background: #e5eeff;
+    color: #3a4fc6;
+}
+
+.rb-menu-sep {
+    block-size: 1px;
+    margin: 4px 6px;
+    background: #e5e7eb;
+}
+
+.rb-spin {
+    animation: rb-spin 0.9s linear infinite;
+}
+
+@keyframes rb-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.style-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.style-controls[hidden] {
+    display: none;
+}
+
+/* The viewer's toolbar sits flush above the PDF, no tinted strip. */
+.viewer-pane .rb-toolbar {
+    padding: 0 0 4px;
+}
+
+/* Dialog buttons follow the same palette. */
+.pop-btn {
+    font-family: 'Poppins', 'Lato', sans-serif;
+    font-weight: 500;
+    color: #3a4fc6;
+    border: 1px solid #c5c5c7;
+    border-radius: 10px;
+}
+.pop-btn:hover:not(:disabled) {
+    background: #e5eeff;
+    border-color: #bfdbfe;
+}
+.pop-btn--primary {
+    background: #3a4fc6;
+    border-color: #3a4fc6;
+    color: #fff;
+}
+.pop-btn--primary:hover:not(:disabled) {
+    background: #2f43ac;
+    border-color: #2f43ac;
 }

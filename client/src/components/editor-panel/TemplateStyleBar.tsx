@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import styled, { keyframes } from 'styled-components'
 import { createPortal } from 'react-dom'
-import { AlertCircle, Check, Loader2, X } from 'lucide-react'
+import { AlertCircle, Check, X } from 'lucide-react'
 import axios from 'axios'
 import type {
     FontOption,
@@ -294,8 +294,28 @@ const TEMPLATE_DEFAULTS: Record<
     },
 }
 
-const DEFAULT_LINE_OPTIONS = ['0.85','0.90','0.95','1.00','1.05','1.10','1.15','1.20','1.30']
-const DEFAULT_WORD_OPTIONS = ['0.80','0.90','1.00','1.05','1.10','1.15','1.20','1.40','1.60']
+const DEFAULT_LINE_OPTIONS = [
+    '0.85',
+    '0.90',
+    '0.95',
+    '1.00',
+    '1.05',
+    '1.10',
+    '1.15',
+    '1.20',
+    '1.30',
+]
+const DEFAULT_WORD_OPTIONS = [
+    '0.80',
+    '0.90',
+    '1.00',
+    '1.05',
+    '1.10',
+    '1.15',
+    '1.20',
+    '1.40',
+    '1.60',
+]
 
 export interface TemplateStyleBarProps {
     resume: Resume
@@ -305,6 +325,8 @@ export interface TemplateStyleBarProps {
     onRenderStatusChange: (
         status: 'idle' | 'loading' | 'success' | 'error'
     ) => void
+    /** Show the font / colour / spacing controls. Notices always show. */
+    open?: boolean
 }
 
 export default function TemplateStyleBar({
@@ -313,6 +335,7 @@ export default function TemplateStyleBar({
     onResumeUpdate,
     onSectionsChange,
     onRenderStatusChange,
+    open = true,
 }: TemplateStyleBarProps) {
     const isMountedRef = useRef(true)
     useEffect(() => {
@@ -482,7 +505,7 @@ export default function TemplateStyleBar({
             ? activeTemplate.lineSpacings
             : styleOptions.lineSpacings && styleOptions.lineSpacings.length > 0
               ? styleOptions.lineSpacings
-              : DEFAULT_SPACING_OPTIONS
+              : DEFAULT_LINE_OPTIONS
 
     const lineSpacingDefault: string =
         activeTemplate?.lineSpacingDefault ||
@@ -494,7 +517,7 @@ export default function TemplateStyleBar({
             ? activeTemplate.wordSpacings
             : styleOptions.wordSpacings && styleOptions.wordSpacings.length > 0
               ? styleOptions.wordSpacings
-              : DEFAULT_SPACING_OPTIONS
+              : DEFAULT_WORD_OPTIONS
 
     const wordSpacingDefault: string =
         activeTemplate?.wordSpacingDefault ||
@@ -739,95 +762,6 @@ export default function TemplateStyleBar({
         }
     }
 
-    const handleTemplateSelectChange = async (
-        e: React.ChangeEvent<HTMLSelectElement>
-    ) => {
-        if (isSwitching) return
-        const targetTemplateKey = e.target.value
-        if (targetTemplateKey === currentTemplateKey) return
-
-        const prevTemplateKey = currentTemplateKey
-        const prevFont = currentFont
-        const prevAccent = currentAccent
-        const prevLineSpacing = currentLineSpacing
-        const prevWordSpacing = currentWordSpacing
-
-        const targetTmpl = templates.find((t) => t.key === targetTemplateKey)
-        const targetDefaults = TEMPLATE_DEFAULTS[targetTemplateKey] || {
-            font: 'lmodern',
-            accent: '#4B41C8',
-            lineSpacing: '1.00',
-            wordSpacing: '1.00',
-        }
-        const targetDefaultFont = targetTmpl?.fontDefault || targetDefaults.font
-        const targetDefaultAccent =
-            targetTmpl?.accentDefault || targetDefaults.accent
-        const targetDefaultLineSpacing =
-            targetTmpl?.lineSpacingDefault || targetDefaults.lineSpacing
-        const targetDefaultWordSpacing =
-            targetTmpl?.wordSpacingDefault || targetDefaults.wordSpacing
-
-        setCurrentTemplateKey(targetTemplateKey)
-        setCurrentFont(targetDefaultFont)
-        setCurrentAccent(targetDefaultAccent)
-        setCurrentLineSpacing(targetDefaultLineSpacing)
-        setCurrentWordSpacing(targetDefaultWordSpacing)
-        setIsSwitching(true)
-
-        try {
-            const dryRes = await switchTemplate(resume.id, {
-                templateKey: targetTemplateKey,
-                dryRun: true,
-            })
-
-            if (!isMountedRef.current) return
-
-            if ('dryRun' in dryRes) {
-                const hasHiddenData = dryRes.plan.willHide.length > 0
-                const hasStyleReset = dryRes.plan.styleReset.length > 0
-
-                if (hasHiddenData || hasStyleReset) {
-                    setIsSwitching(false)
-                    setConfirmModal({
-                        pendingTemplateKey: targetTemplateKey,
-                        prevTemplateKey: prevTemplateKey,
-                        prevFont: prevFont,
-                        prevAccent: prevAccent,
-                        prevLineSpacing: prevLineSpacing,
-                        prevWordSpacing: prevWordSpacing,
-                        plan: dryRes.plan,
-                    })
-                    return
-                }
-            }
-
-            // Nothing lost or reset, proceed directly
-            await executeRealSwitch(
-                targetTemplateKey,
-                prevFont,
-                prevAccent,
-                prevLineSpacing,
-                prevWordSpacing
-            )
-        } catch (err: unknown) {
-            if (!isMountedRef.current) return
-            setIsSwitching(false)
-            setCurrentTemplateKey(prevTemplateKey)
-            setCurrentFont(prevFont)
-            setCurrentAccent(prevAccent)
-            setCurrentLineSpacing(prevLineSpacing)
-            setCurrentWordSpacing(prevWordSpacing)
-            const msg = getErrorMessage(
-                err,
-                'Failed to inspect template switch.'
-            )
-            setBannerNotice({
-                type: 'error',
-                text: msg,
-            })
-        }
-    }
-
     const handleCancelModal = () => {
         if (confirmModal) {
             setCurrentTemplateKey(confirmModal.prevTemplateKey)
@@ -868,7 +802,10 @@ export default function TemplateStyleBar({
     }
 
     return (
-        <BarContainer $disabled={initialLoading}>
+        <BarContainer
+            $disabled={initialLoading}
+            style={open || bannerNotice ? undefined : { display: 'none' }}
+        >
             {bannerNotice && (
                 <NoticeBanner $type={bannerNotice.type}>
                     <div
@@ -897,114 +834,95 @@ export default function TemplateStyleBar({
                 </NoticeBanner>
             )}
 
-            <Row>
-                <ControlGroup>
-                    <Label htmlFor="template-selector">
-                        Template
-                        {isSwitching && (
-                            <Loader2
-                                size={12}
-                                className="lucide-button-icon"
-                                style={{ animation: 'spin 1s linear infinite' }}
-                            />
-                        )}
-                    </Label>
-                    <Select
-                        id="template-selector"
-                        value={currentTemplateKey}
-                        onChange={handleTemplateSelectChange}
-                        disabled={initialLoading || isSwitching}
-                        aria-label="Template selection"
-                    >
-                        {templates.map((t) => (
-                            <option key={t.key} value={t.key}>
-                                {t.displayName}
-                            </option>
-                        ))}
-                    </Select>
-                </ControlGroup>
+            <div hidden={!open} className="style-controls">
+                <Row>
+                    <ControlGroup>
+                        <Label htmlFor="font-selector">Font</Label>
+                        <Select
+                            id="font-selector"
+                            value={currentFont}
+                            onChange={handleFontChange}
+                            disabled={initialLoading || isSwitching}
+                            aria-label="Font selection"
+                        >
+                            {availableFonts.map((f) => (
+                                <option key={f.key} value={f.key}>
+                                    {f.label}
+                                </option>
+                            ))}
+                        </Select>
+                    </ControlGroup>
+                </Row>
 
-                <ControlGroup>
-                    <Label htmlFor="font-selector">Font</Label>
-                    <Select
-                        id="font-selector"
-                        value={currentFont}
-                        onChange={handleFontChange}
-                        disabled={initialLoading || isSwitching}
-                        aria-label="Font selection"
+                <div>
+                    <Label style={{ marginBottom: '4px' }}>Accent Color</Label>
+                    <AccentRow
+                        role="radiogroup"
+                        aria-label="Accent color selection"
                     >
-                        {availableFonts.map((f) => (
-                            <option key={f.key} value={f.key}>
-                                {f.label}
-                            </option>
-                        ))}
-                    </Select>
-                </ControlGroup>
-            </Row>
-
-            <div>
-                <Label style={{ marginBottom: '4px' }}>Accent Color</Label>
-                <AccentRow
-                    role="radiogroup"
-                    aria-label="Accent color selection"
-                >
-                    {availableAccents.map((accentHex) => {
-                        const isSelected =
-                            currentAccent.toUpperCase() ===
-                            accentHex.toUpperCase()
-                        return (
-                            <SwatchButton
-                                key={accentHex}
-                                $color={accentHex}
-                                $selected={isSelected}
-                                onClick={() => handleAccentSelect(accentHex)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault()
+                        {availableAccents.map((accentHex) => {
+                            const isSelected =
+                                currentAccent.toUpperCase() ===
+                                accentHex.toUpperCase()
+                            return (
+                                <SwatchButton
+                                    key={accentHex}
+                                    $color={accentHex}
+                                    $selected={isSelected}
+                                    onClick={() =>
                                         handleAccentSelect(accentHex)
                                     }
-                                }}
-                                role="radio"
-                                aria-checked={isSelected}
-                                aria-label={accentHex}
-                                title={accentHex}
-                                tabIndex={0}
-                                disabled={initialLoading || isSwitching}
-                            >
-                                {isSelected && (
-                                    <Check
-                                        size={12}
-                                        color="#ffffff"
-                                        strokeWidth={3}
-                                        style={{
-                                            filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))',
-                                        }}
-                                    />
-                                )}
-                            </SwatchButton>
-                        )
-                    })}
-                </AccentRow>
-            </div>
+                                    onKeyDown={(e) => {
+                                        if (
+                                            e.key === 'Enter' ||
+                                            e.key === ' '
+                                        ) {
+                                            e.preventDefault()
+                                            handleAccentSelect(accentHex)
+                                        }
+                                    }}
+                                    role="radio"
+                                    aria-checked={isSelected}
+                                    aria-label={accentHex}
+                                    title={accentHex}
+                                    tabIndex={0}
+                                    disabled={initialLoading || isSwitching}
+                                >
+                                    {isSelected && (
+                                        <Check
+                                            size={12}
+                                            color="#ffffff"
+                                            strokeWidth={3}
+                                            style={{
+                                                filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))',
+                                            }}
+                                        />
+                                    )}
+                                </SwatchButton>
+                            )
+                        })}
+                    </AccentRow>
+                </div>
 
-            <Row>
-                <SpacingControl
-                    label="Line Spacing"
-                    value={currentLineSpacing}
-                    options={availableLineSpacings}
-                    defaultValue={lineSpacingDefault}
-                    onChange={handleLineSpacingChange}
-                    disabled={initialLoading || isSwitching}
-                />
-                <SpacingControl
-                    label="Word Spacing"
-                    value={currentWordSpacing}
-                    options={availableWordSpacings}
-                    defaultValue={wordSpacingDefault}
-                    onChange={handleWordSpacingChange}
-                    disabled={initialLoading || isSwitching}
-                />
-            </Row>
+                <Row>
+                    <SpacingControl
+                        label="Line Spacing"
+                        value={currentLineSpacing}
+                        options={availableLineSpacings}
+                        defaultValue={lineSpacingDefault}
+                        onChange={handleLineSpacingChange}
+                        disabled={initialLoading || isSwitching}
+                    />
+                    <SpacingControl
+                        label="Word Spacing"
+                        value={currentWordSpacing}
+                        options={availableWordSpacings}
+                        defaultValue={wordSpacingDefault}
+                        onChange={handleWordSpacingChange}
+                        disabled={initialLoading || isSwitching}
+                    />
+                </Row>
+            </div>
 
             {confirmModal &&
                 createPortal(

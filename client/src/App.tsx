@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import EditorPanel from './components/editor-panel/editor-layout'
 import ResumeViewer from './components/editor-panel/ResumeViewer'
+import SharePanel from './components/editor-panel/SharePanel'
 import { getResume, patchResume, renderResume } from './lib/api'
 import type { Resume } from './types/resume'
 
@@ -15,6 +16,7 @@ function App() {
     const [loadError, setLoadError] = useState<string | null>(null)
 
     const [isViewerExpanded, setIsViewerExpanded] = useState(false)
+    const [shareOpen, setShareOpen] = useState(false)
     const [renderStatus, setRenderStatus] = useState<
         'idle' | 'loading' | 'success' | 'error'
     >('idle')
@@ -173,12 +175,20 @@ function App() {
                     latexCode={latexCode}
                     renderStatus={renderStatus}
                     fileName={resume?.title}
+                    onRefresh={() => void handleRenderRequest()}
+                    onShare={() => setShareOpen(true)}
                     isExpanded={isViewerExpanded}
                     onToggleExpand={() =>
                         setIsViewerExpanded(!isViewerExpanded)
                     }
                 />
             </div>
+            {shareOpen && resume && (
+                <SharePanel
+                    resumeId={resume.id}
+                    onClose={() => setShareOpen(false)}
+                />
+            )}
         </div>
     )
 }

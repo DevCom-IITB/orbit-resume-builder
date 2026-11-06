@@ -48,8 +48,9 @@ export default function HistoryPanel({ resumeId, onClose, onRestored }: Props) {
                     </button>
                 </div>
                 <p className="pop-note">
-                    We save a version as you edit. Restoring keeps your current
-                    version too, so you can always go back.
+                    We save a version as you edit and keep the last 24 hours.
+                    Restoring keeps your current version too, so you can always
+                    go back.
                 </p>
                 <button
                     type="button"
