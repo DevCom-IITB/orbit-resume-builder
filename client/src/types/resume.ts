@@ -199,6 +199,7 @@ export interface Resume {
     }
     visualTheme: { key: string; displayName: string }
     pages: number
+    profileDefaults?: { header?: unknown; education?: unknown }
     configOverride: Record<string, unknown>
     isPinned: boolean
     sections: ResumeSection[]

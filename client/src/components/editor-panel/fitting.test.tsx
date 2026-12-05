@@ -35,6 +35,8 @@ function sectionItem(value = entry) {
     return render(
         <SectionItem
             entry={value}
+            sectionKey="key_projects"
+            placeholder="Describe your project"
             label="Project"
             displayIndex={0}
             resumeId="r"

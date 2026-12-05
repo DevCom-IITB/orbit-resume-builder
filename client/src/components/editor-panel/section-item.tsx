@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import GeneratedTextArea from './generated-textarea'
 import ItemTextArea from './item-textarea'
+import ProfileEntryFields from './ProfileEntryFields'
+import type { Resume } from '../../types/resume'
 import type { LocalEntry } from '../../types/editor-panel/local-state'
 import {
     generateEntry as apiGenerateEntry,
@@ -13,6 +15,8 @@ import { Trash2, GripHorizontal, Plus, Minus } from 'lucide-react'
 
 interface SectionItemProps {
     entry: LocalEntry
+    sectionKey: string
+    profileDefaults?: Resume['profileDefaults']
     label: string
     placeholder: string
     displayIndex: number
@@ -27,6 +31,8 @@ interface SectionItemProps {
 
 const SectionItem = ({
     entry,
+    sectionKey,
+    profileDefaults,
     label,
     placeholder,
     displayIndex,
@@ -134,15 +140,17 @@ const SectionItem = ({
         }
     }
 
+    const saveContent = async (content: unknown) => {
+        const updated = await updateEntry(resumeId, sectionId, entry.id, {
+            content,
+        })
+        onEntryUpdated(updated)
+        onRenderRequest()
+    }
+
     const handleUpdateContent = async (jsonText: string) => {
         try {
-            const parsed = JSON.parse(jsonText)
-            const updated = await updateEntry(resumeId, sectionId, entry.id, {
-                content: parsed,
-            })
-            onEntryUpdated(updated)
-            // Manual JSON edits also refresh the PDF preview.
-            onRenderRequest()
+            await saveContent(JSON.parse(jsonText))
         } catch (err) {
             console.error('[SectionItem] Content save failed:', err)
             throw err
@@ -161,6 +169,11 @@ const SectionItem = ({
           : 'Generate'
 
     const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+    const profileSection =
+        sectionKey === 'header' || sectionKey === 'education'
+            ? sectionKey
+            : null
 
     return (
         <div
@@ -234,64 +247,88 @@ const SectionItem = ({
                     entry.isCollapsed ? 'collapsed' : 'expanded'
                 }`}
             >
-                <div className="section-item-inner-card">
-                    <ItemTextArea
-                        desc={entry.rawInput}
-                        placeholder={placeholder}
-                        updateDesc={handleUpdateRawInput}
-                        onGenerateClicked={(textVal, _density, fitToLine) => {
-                            void handleGenerateClick(textVal, fitToLine)
-                        }}
-                        generateStatus={generateStatus}
-                        generateButtonLabel={generateButtonLabel}
-                        lastGeneratedNormalized={normalizeText(
-                            lastGeneratedInput
-                        )}
-                    />
-                    {generateError && (
-                        <div className="error-message">
-                            Generation failed. Please try again.
-                        </div>
-                    )}
-                    {entry.fitting?.status === 'partial' && (
-                        <div role="status" className="fitting-warning">
-                            Some lines could not fit when last checked. Best
-                            available wording retained.
-                            {entry.fitting.reason && (
-                                <p>{entry.fitting.reason}</p>
+                {profileSection ? (
+                    <div inert={entry.isCollapsed}>
+                        <ProfileEntryFields
+                            section={profileSection}
+                            content={entry.content}
+                            defaults={
+                                profileSection === 'header' ||
+                                displayIndex === 0
+                                    ? profileDefaults?.[profileSection]
+                                    : undefined
+                            }
+                            onSave={saveContent}
+                        />
+                    </div>
+                ) : (
+                    <>
+                        <div className="section-item-inner-card">
+                            <ItemTextArea
+                                desc={entry.rawInput}
+                                placeholder={placeholder}
+                                updateDesc={handleUpdateRawInput}
+                                onGenerateClicked={(
+                                    textVal,
+                                    _density,
+                                    fitToLine
+                                ) => {
+                                    void handleGenerateClick(textVal, fitToLine)
+                                }}
+                                generateStatus={generateStatus}
+                                generateButtonLabel={generateButtonLabel}
+                                lastGeneratedNormalized={normalizeText(
+                                    lastGeneratedInput
+                                )}
+                            />
+                            {generateError && (
+                                <div className="error-message">
+                                    Generation failed. Please try again.
+                                </div>
                             )}
-                            {entry.fitting.error && (
-                                <p>{entry.fitting.error.message}</p>
+                            {entry.fitting?.status === 'partial' && (
+                                <div role="status" className="fitting-warning">
+                                    Some lines could not fit when last checked.
+                                    Best available wording retained.
+                                    {entry.fitting.reason && (
+                                        <p>{entry.fitting.reason}</p>
+                                    )}
+                                    {entry.fitting.error && (
+                                        <p>{entry.fitting.error.message}</p>
+                                    )}
+                                    {entry.fitting.bullets
+                                        .filter((b) => b.status === 'unfitted')
+                                        .map((b, i) => (
+                                            <p key={i}>
+                                                {b.text}:{' '}
+                                                {b.measurement
+                                                    ? `${Math.round(b.measurement.ratio * 100)}% width, ${b.measurement.lines} line(s). `
+                                                    : ''}
+                                                {b.reason}
+                                            </p>
+                                        ))}
+                                    {entry.fitting.summaries
+                                        ?.filter((s) => s.status === 'unfitted')
+                                        .map((s, i) => (
+                                            <p key={`summary-${i}`}>
+                                                Project summary: {s.text}.{' '}
+                                                {s.measurement
+                                                    ? `${Math.round(s.measurement.ratio * 100)}% width, ${s.measurement.lines} line(s). `
+                                                    : ''}
+                                                {s.reason}
+                                            </p>
+                                        ))}
+                                </div>
                             )}
-                            {entry.fitting.bullets
-                                .filter((b) => b.status === 'unfitted')
-                                .map((b, i) => (
-                                    <p key={i}>
-                                        {b.text}:{' '}
-                                        {b.measurement
-                                            ? `${Math.round(b.measurement.ratio * 100)}% width, ${b.measurement.lines} line(s). `
-                                            : ''}
-                                        {b.reason}
-                                    </p>
-                                ))}
-                            {entry.fitting.summaries
-                                ?.filter((s) => s.status === 'unfitted')
-                                .map((s, i) => (
-                                    <p key={`summary-${i}`}>
-                                        Project summary: {s.text}.{' '}
-                                        {s.measurement
-                                            ? `${Math.round(s.measurement.ratio * 100)}% width, ${s.measurement.lines} line(s). `
-                                            : ''}
-                                        {s.reason}
-                                    </p>
-                                ))}
                         </div>
-                    )}
-                </div>
-
-                {!!contentAsString && !entry.isCollapsed && (
+                    </>
+                )}
+                {!entry.isCollapsed && (contentAsString || profileSection) && (
                     <GeneratedTextArea
-                        generatedText={contentAsString}
+                        generatedText={
+                            contentAsString ||
+                            (profileSection === 'education' ? '[]' : '{}')
+                        }
                         updateGeneratedText={handleUpdateContent}
                     />
                 )}

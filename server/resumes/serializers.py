@@ -1,5 +1,8 @@
 from rest_framework import serializers
 
+from django.db import transaction
+
+from .services.profile_defaults import resume_profile_defaults
 from .models import (
     Resume,
     ResumeTemplate,
@@ -251,8 +254,11 @@ class ResumeCreateSerializer(serializers.Serializer):
         data["visual_theme"] = theme
         return data
 
+    @transaction.atomic
     def create(self, validated_data):
-        owner = self.context["request"].user
+        request = self.context["request"]
+        owner = request.user
+        defaults = resume_profile_defaults(request)
         template = validated_data["template"]
         visual_theme = validated_data["visual_theme"]
 
@@ -275,14 +281,16 @@ class ResumeCreateSerializer(serializers.Serializer):
                 order=tst.default_order,
                 is_visible=True,
             )
-            # Create one empty entry for singleton sections (header)
-            if not tst.section_type.allow_multiple_entries:
+            content = defaults.get(tst.section_type.key)
+            if tst.section_type.key == "header" and not (content or {}).get("name"):
+                content = None
+            if content or not tst.section_type.allow_multiple_entries:
                 SectionEntry.objects.create(
                     section=section,
                     order=0,
                     raw_input="",
-                    content=None,
-                    generation_status="pending",
+                    content=content,
+                    generation_status="done" if content else "pending",
                 )
 
         return resume

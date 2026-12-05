@@ -223,7 +223,7 @@ def assemble_resume_latex(resume, *, content_overrides=None, probe_ids=None, sum
     Updates resume.cached_latex and resume.latex_cache_valid.
     Temporary overrides/probes always bypass cache reads and database writes.
     """
-    cache_marker = "% renderer-v3"
+    cache_marker = "% renderer-v4"
     if content_overrides is not None or probe_ids is not None or summary_probe_ids is not None:
         persist = False
     if persist and resume.latex_cache_valid and resume.cached_latex and cache_marker in resume.cached_latex:

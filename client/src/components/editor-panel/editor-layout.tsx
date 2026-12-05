@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ResumeSection from './resume-section'
 import TemplateStyleBar from './TemplateStyleBar'
-import RefitControl from './RefitControl'
 import { DndContext, type DragEndEvent } from '@dnd-kit/core'
 import {
     SortableContext,
@@ -75,6 +74,7 @@ const EditorPanel = ({
     const [sections, setSections] = useState<LocalSection[]>(() =>
         resume.sections.map(toLocalSection)
     )
+    const lastOpenedEntryBySection = useRef(new Map<string, string>())
     const [fileName, setFileName] = useState(resume.title)
     const [isSectionReorderEnabled, setSectionReorderEnabled] = useState(false)
 
@@ -87,6 +87,10 @@ const EditorPanel = ({
     useEffect(() => {
         setSections(resume.sections.map(toLocalSection))
     }, [resume.id, resume.template.key, resume.updatedAt, resume.sections])
+
+    useEffect(() => {
+        lastOpenedEntryBySection.current.clear()
+    }, [resume.id])
 
     const handleFileNameBlur = async () => {
         const trimmed = fileName.trim()
@@ -105,10 +109,40 @@ const EditorPanel = ({
 
     const handleSectionCollapse = (sectionId: string) => {
         setSections((prev) =>
-            prev.map((s) =>
-                s.id === sectionId ? { ...s, isCollapsed: !s.isCollapsed } : s
-            )
+            prev.map((section) => {
+                if (section.id !== sectionId) return section
+                if (!section.isCollapsed) {
+                    return { ...section, isCollapsed: true }
+                }
+
+                const rememberedEntryId =
+                    lastOpenedEntryBySection.current.get(sectionId)
+                const preferredEntry =
+                    section.entries.find(
+                        (entry) => entry.id === rememberedEntryId
+                    ) ?? section.entries[0]
+
+                if (preferredEntry) {
+                    lastOpenedEntryBySection.current.set(
+                        sectionId,
+                        preferredEntry.id
+                    )
+                }
+
+                return {
+                    ...section,
+                    isCollapsed: false,
+                    entries: section.entries.map((entry) => ({
+                        ...entry,
+                        isCollapsed: entry.id !== preferredEntry?.id,
+                    })),
+                }
+            })
         )
+    }
+
+    const handleEntryExpanded = (sectionId: string, entryId: string) => {
+        lastOpenedEntryBySection.current.set(sectionId, entryId)
     }
 
     const collapseAll = () => {
@@ -253,12 +287,7 @@ const EditorPanel = ({
                     setSections(newSections.map(toLocalSection))
                 }
                 onRenderStatusChange={onRenderStatusChange}
-            />
-
-            <RefitControl
-                key={resume.id}
-                resumeId={resume.id}
-                onApplied={async (result) => {
+                onRefitApplied={async (result) => {
                     const updated = await getResume(resume.id)
                     setSections(updated.sections.map(toLocalSection))
                     onResumeUpdate(updated)
@@ -317,11 +346,13 @@ const EditorPanel = ({
                                     isSectionReorderEnabled
                                 }
                                 resumeId={resume.id}
+                                profileDefaults={resume.profileDefaults}
                                 itemLabel={getItemLabel(
                                     section.sectionType.key
                                 )}
                                 onSectionCollapse={handleSectionCollapse}
                                 onEntriesChanged={handleEntriesChanged}
+                                onEntryExpanded={handleEntryExpanded}
                                 onEntryUpdated={handleEntryUpdated}
                                 onRenderRequest={onRenderRequest}
                                 onImportRepos={handleImportRepos}

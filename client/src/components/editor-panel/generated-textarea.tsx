@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Pencil } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, Pencil } from 'lucide-react'
 
 interface GeneratedTextProps {
     generatedText?: string
@@ -10,6 +10,8 @@ const GeneratedTextArea = ({
     generatedText = '',
     updateGeneratedText,
 }: GeneratedTextProps) => {
+    const outputId = useId()
+    const [isExpanded, setExpanded] = useState(false)
     const [genTextVal, setGenTextVal] = useState(generatedText)
     const [isEditAllowed, setEditAllowed] = useState(false)
     const [isSaving, setSaving] = useState(false)
@@ -24,7 +26,7 @@ const GeneratedTextArea = ({
     // Auto-resize the textarea based on content
     useEffect(() => {
         const textarea = textareaRef.current
-        if (!textarea) return
+        if (!textarea || !isExpanded) return
 
         textarea.style.height = 'auto'
         textarea.style.height = `${Math.min(
@@ -34,33 +36,46 @@ const GeneratedTextArea = ({
 
         textarea.style.overflowY =
             textarea.scrollHeight > textarea.clientHeight ? 'auto' : 'hidden'
-    }, [genTextVal])
+    }, [genTextVal, isExpanded])
 
     return (
         <div className="gentext-container">
             <div className="gentext-header">
-                <p className="generated-text-title"> Generated Text </p>
+                <button
+                    type="button"
+                    className="generated-text-title"
+                    aria-expanded={isExpanded}
+                    aria-controls={outputId}
+                    onClick={() => setExpanded((expanded) => !expanded)}
+                >
+                    Generated Text
+                    {isExpanded ? (
+                        <ChevronUp size={16} aria-hidden="true" />
+                    ) : (
+                        <ChevronDown size={16} aria-hidden="true" />
+                    )}
+                </button>
 
                 {!isEditAllowed && (
                     <button
-                        className={`generated-text-edit-button ${isEditAllowed ? 'edit-allowed' : 'edit-disabled'}`}
+                        type="button"
+                        className="generated-text-edit-button edit-disabled"
                         onClick={() => {
-                            setEditAllowed((prev) => !prev)
+                            setExpanded(true)
+                            setEditAllowed(true)
                         }}
                     >
-                        <>
-                            {!isEditAllowed && (
-                                <Pencil className="lucide-button-icon edit-text-icon" />
-                            )}
-                            <span>
-                                {isEditAllowed ? 'Save' : 'Edit With JSON'}{' '}
-                            </span>
-                        </>
+                        <Pencil className="lucide-button-icon edit-text-icon" />
+                        <span>Edit With JSON</span>
                     </button>
                 )}
             </div>
 
-            <div className="gentext-output-card">
+            <div
+                id={outputId}
+                className="gentext-output-card"
+                hidden={!isExpanded}
+            >
                 {isEditAllowed && (
                     <div className="json-editor-header">
                         <span>JSON Editor</span>

@@ -67,6 +67,9 @@ def token_required(view_func):
         User = get_user_model()
         user, _ = User.objects.get_or_create(username=username)
         request.user = user
+        request.reach_student_profile = (
+            data.get("profile") if data.get("role") == "student" else None
+        )
         return view_func(*bound_args, **kwargs)
 
     return _wrapped

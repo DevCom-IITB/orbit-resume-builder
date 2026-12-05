@@ -91,6 +91,7 @@ interface RawResume {
     template: RawTemplateSummary
     visual_theme: RawVisualThemeSummary
     pages: number
+    profile_defaults?: Resume['profileDefaults']
     config_override?: Record<string, unknown>
     is_pinned: boolean
     sections?: RawResumeSection[]
@@ -191,6 +192,7 @@ function mapResume(raw: RawResume): Resume {
             displayName: raw.visual_theme.display_name,
         },
         pages: raw.pages,
+        profileDefaults: raw.profile_defaults,
         configOverride: raw.config_override ?? {},
         isPinned: raw.is_pinned,
         sections: (raw.sections ?? []).map(mapSection),

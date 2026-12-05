@@ -1126,10 +1126,23 @@ body {
 }
 
 .generated-text-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
     font-weight: 500;
     color: #030a0d;
     font-size: 0.9rem;
     margin: 0;
+}
+
+.generated-text-title svg {
+    color: #2646f2;
 }
 
 .generated-text-edit-button {
@@ -1318,4 +1331,44 @@ body {
     color: #92400e;
     padding: 10px;
     font-size: 13px;
+}
+
+.profile-entry-form fieldset {
+    border: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.profile-entry-form .profile-entry-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.profile-entry-grid label {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.profile-entry-grid input,
+.profile-entry-grid select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0.5rem;
+    border: 1px solid #cbcbcb;
+    border-radius: 0.4rem;
+    background: white;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+}
+
+.profile-entry-form [role='status'] {
+    margin-inline-start: 0.75rem;
+    font-size: 0.85rem;
 }

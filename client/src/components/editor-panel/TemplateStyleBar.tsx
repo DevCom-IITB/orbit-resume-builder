@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import styled, { keyframes } from 'styled-components'
 import { createPortal } from 'react-dom'
-import { AlertCircle, Check, Loader2, X } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, Loader2, X } from 'lucide-react'
 import axios from 'axios'
 import type {
     FontOption,
@@ -20,6 +20,7 @@ import {
     switchTemplate,
 } from '../../lib/api'
 import SpacingControl from './SpacingControl'
+import RefitControl from './RefitControl'
 
 // ── Animations ──────────────────────────────────────────────────────────────
 
@@ -31,18 +32,83 @@ const slideUp = keyframes`
 
 // ── Styled Components ────────────────────────────────────────────────────────
 
-const BarContainer = styled.div<{ $disabled?: boolean }>`
+const BarContainer = styled.div<{ $disabled?: boolean; $open: boolean }>`
     background: #ffffff;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    padding: 10px 12px;
+    border: 1px solid ${({ $open }) => ($open ? '#2646f2' : '#000000')};
+    border-radius: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    overflow: hidden;
     opacity: ${({ $disabled }) => ($disabled ? 0.6 : 1)};
     pointer-events: ${({ $disabled }) => ($disabled ? 'none' : 'auto')};
     transition: opacity 0.15s ease;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04),
+        0 4px 14px rgba(16, 24, 40, 0.04);
+`
+
+const BarToggle = styled.button`
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0.9rem 1rem;
+    border: 0;
+    background: #ffffff;
+    color: #030a0d;
+    font-family: 'Lato', sans-serif;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        background: #f8faff;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: -2px;
+    }
+`
+
+const BarToggleTitle = styled.span`
+    display: block;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+`
+
+const BarSummary = styled.span`
+    display: block;
+    margin-top: 2px;
+    color: #4b5563;
+    font-size: 0.85rem;
+    font-weight: 500;
+`
+
+const BarToggleIcon = styled(ChevronDown)<{ $open: boolean }>`
+    flex: 0 0 auto;
+    color: #2646f2;
+    transition: transform 0.18s ease;
+    transform: rotate(${({ $open }) => ($open ? '180deg' : '0deg')});
+`
+
+const BarBody = styled.div`
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 2px 14px 14px;
+`
+
+const RefitArea = styled.div`
+    display: flex;
+    justify-content: flex-start;
+    padding-top: 1rem;
+    border-top: 1px solid #d9d9d9;
+
+    .refit-button {
+        margin: 0;
+    }
 `
 
 const Row = styled.div`
@@ -153,6 +219,7 @@ const NoticeBanner = styled.div<{ $type: 'warning' | 'error' | 'info' }>`
               : '#166534'};
     border-radius: 6px;
     padding: 6px 10px;
+    margin: 10px 14px 0;
     font-size: 12px;
     display: flex;
     align-items: flex-start;
@@ -312,6 +379,7 @@ export interface TemplateStyleBarProps {
     onRenderStatusChange: (
         status: 'idle' | 'loading' | 'success' | 'error'
     ) => void
+    onRefitApplied: (result: { pdf?: string; latex?: string }) => Promise<void>
 }
 
 export default function TemplateStyleBar({
@@ -320,6 +388,7 @@ export default function TemplateStyleBar({
     onResumeUpdate,
     onSectionsChange,
     onRenderStatusChange,
+    onRefitApplied,
 }: TemplateStyleBarProps) {
     const isMountedRef = useRef(true)
     useEffect(() => {
@@ -371,6 +440,7 @@ export default function TemplateStyleBar({
     })
 
     const [isSwitching, setIsSwitching] = useState(false)
+    const [isStylePanelOpen, setIsStylePanelOpen] = useState(true)
     const [bannerNotice, setBannerNotice] = useState<{
         type: 'warning' | 'error' | 'info'
         text: string
@@ -866,7 +936,7 @@ export default function TemplateStyleBar({
 
     if (loadError) {
         return (
-            <BarContainer>
+            <BarContainer $open={false}>
                 <NoticeBanner $type="error">
                     <span>{loadError}</span>
                 </NoticeBanner>
@@ -875,7 +945,28 @@ export default function TemplateStyleBar({
     }
 
     return (
-        <BarContainer $disabled={initialLoading}>
+            <BarContainer
+                $disabled={initialLoading}
+                $open={isStylePanelOpen}
+            >
+            <BarToggle
+                id="resume-style-toggle"
+                type="button"
+                aria-expanded={isStylePanelOpen}
+                aria-controls="resume-style-controls"
+                onClick={() => setIsStylePanelOpen((open) => !open)}
+            >
+                <span>
+                    <BarToggleTitle>Template &amp; appearance</BarToggleTitle>
+                    <BarSummary>
+                        {activeTemplate?.displayName || 'Resume style'}
+                        {' · '}
+                        {availableFonts.find((font) => font.key === currentFont)
+                            ?.label || currentFont}
+                    </BarSummary>
+                </span>
+                <BarToggleIcon size={18} $open={isStylePanelOpen} />
+            </BarToggle>
             {bannerNotice && (
                 <NoticeBanner $type={bannerNotice.type}>
                     <div
@@ -904,114 +995,130 @@ export default function TemplateStyleBar({
                 </NoticeBanner>
             )}
 
-            <Row>
-                <ControlGroup>
-                    <Label htmlFor="template-selector">
-                        Template
-                        {isSwitching && (
-                            <Loader2
-                                size={12}
-                                className="lucide-button-icon"
-                                style={{ animation: 'spin 1s linear infinite' }}
-                            />
-                        )}
-                    </Label>
-                    <Select
-                        id="template-selector"
-                        value={currentTemplateKey}
-                        onChange={handleTemplateSelectChange}
-                        disabled={initialLoading || isSwitching}
-                        aria-label="Template selection"
-                    >
-                        {templates.map((t) => (
-                            <option key={t.key} value={t.key}>
-                                {t.displayName}
-                            </option>
-                        ))}
-                    </Select>
-                </ControlGroup>
-
-                <ControlGroup>
-                    <Label htmlFor="font-selector">Font</Label>
-                    <Select
-                        id="font-selector"
-                        value={currentFont}
-                        onChange={handleFontChange}
-                        disabled={initialLoading || isSwitching}
-                        aria-label="Font selection"
-                    >
-                        {availableFonts.map((f) => (
-                            <option key={f.key} value={f.key}>
-                                {f.label}
-                            </option>
-                        ))}
-                    </Select>
-                </ControlGroup>
-            </Row>
-
-            <div>
-                <Label style={{ marginBottom: '4px' }}>Accent Color</Label>
-                <AccentRow
-                    role="radiogroup"
-                    aria-label="Accent color selection"
+            {isStylePanelOpen && (
+                <BarBody
+                    id="resume-style-controls"
+                    role="region"
+                    aria-labelledby="resume-style-toggle"
                 >
-                    {availableAccents.map((accentHex) => {
-                        const isSelected =
-                            currentAccent.toUpperCase() ===
-                            accentHex.toUpperCase()
-                        return (
-                            <SwatchButton
-                                key={accentHex}
-                                $color={accentHex}
-                                $selected={isSelected}
-                                onClick={() => handleAccentSelect(accentHex)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault()
-                                        handleAccentSelect(accentHex)
-                                    }
-                                }}
-                                role="radio"
-                                aria-checked={isSelected}
-                                aria-label={accentHex}
-                                title={accentHex}
-                                tabIndex={0}
-                                disabled={initialLoading || isSwitching}
-                            >
-                                {isSelected && (
-                                    <Check
-                                        size={12}
-                                        color="#ffffff"
-                                        strokeWidth={3}
-                                        style={{
-                                            filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))',
-                                        }}
-                                    />
-                                )}
-                            </SwatchButton>
-                        )
-                    })}
-                </AccentRow>
-            </div>
+                <Row>
+                    <ControlGroup>
+                        <Label htmlFor="template-selector">
+                            Template
+                            {isSwitching && (
+                                <Loader2
+                                    size={12}
+                                    className="lucide-button-icon"
+                                    style={{ animation: 'spin 1s linear infinite' }}
+                                />
+                            )}
+                        </Label>
+                        <Select
+                            id="template-selector"
+                            value={currentTemplateKey}
+                            onChange={handleTemplateSelectChange}
+                            disabled={initialLoading || isSwitching}
+                            aria-label="Template selection"
+                        >
+                            {templates.map((t) => (
+                                <option key={t.key} value={t.key}>
+                                    {t.displayName}
+                                </option>
+                            ))}
+                        </Select>
+                    </ControlGroup>
 
-            <Row>
-                <SpacingControl
-                    label="Line Spacing"
-                    value={currentLineSpacing}
-                    options={availableLineSpacings}
-                    defaultValue={lineSpacingDefault}
-                    onChange={handleLineSpacingChange}
-                    disabled={initialLoading || isSwitching}
-                />
-                <SpacingControl
-                    label="Word Spacing"
-                    value={currentWordSpacing}
-                    options={availableWordSpacings}
-                    defaultValue={wordSpacingDefault}
-                    onChange={handleWordSpacingChange}
-                    disabled={initialLoading || isSwitching}
-                />
-            </Row>
+                    <ControlGroup>
+                        <Label htmlFor="font-selector">Font</Label>
+                        <Select
+                            id="font-selector"
+                            value={currentFont}
+                            onChange={handleFontChange}
+                            disabled={initialLoading || isSwitching}
+                            aria-label="Font selection"
+                        >
+                            {availableFonts.map((f) => (
+                                <option key={f.key} value={f.key}>
+                                    {f.label}
+                                </option>
+                            ))}
+                        </Select>
+                    </ControlGroup>
+                </Row>
+
+                <div>
+                    <Label style={{ marginBottom: '4px' }}>Accent Color</Label>
+                    <AccentRow
+                        role="radiogroup"
+                        aria-label="Accent color selection"
+                    >
+                        {availableAccents.map((accentHex) => {
+                            const isSelected =
+                                currentAccent.toUpperCase() ===
+                                accentHex.toUpperCase()
+                            return (
+                                <SwatchButton
+                                    key={accentHex}
+                                    $color={accentHex}
+                                    $selected={isSelected}
+                                    onClick={() => handleAccentSelect(accentHex)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault()
+                                            handleAccentSelect(accentHex)
+                                        }
+                                    }}
+                                    role="radio"
+                                    aria-checked={isSelected}
+                                    aria-label={accentHex}
+                                    title={accentHex}
+                                    tabIndex={0}
+                                    disabled={initialLoading || isSwitching}
+                                >
+                                    {isSelected && (
+                                        <Check
+                                            size={12}
+                                            color="#ffffff"
+                                            strokeWidth={3}
+                                            style={{
+                                                filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.5))',
+                                            }}
+                                        />
+                                    )}
+                                </SwatchButton>
+                            )
+                        })}
+                    </AccentRow>
+                </div>
+
+                <Row>
+                    <SpacingControl
+                        label="Line Spacing"
+                        value={currentLineSpacing}
+                        options={availableLineSpacings}
+                        defaultValue={lineSpacingDefault}
+                        onChange={handleLineSpacingChange}
+                        disabled={initialLoading || isSwitching}
+                    />
+                    <SpacingControl
+                        label="Word Spacing"
+                        value={currentWordSpacing}
+                        options={availableWordSpacings}
+                        defaultValue={wordSpacingDefault}
+                        onChange={handleWordSpacingChange}
+                        disabled={initialLoading || isSwitching}
+                    />
+                </Row>
+
+                    <RefitArea>
+                        <RefitControl
+                            key={resume.id}
+                            resumeId={resume.id}
+                            onApplied={onRefitApplied}
+                        />
+                    </RefitArea>
+                </BarBody>
+            )}
 
             {confirmModal &&
                 createPortal(

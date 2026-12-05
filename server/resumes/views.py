@@ -32,6 +32,7 @@ from resume_renderer.services.security import (
 )
 from utils.token_dec import token_required
 
+from .services.profile_defaults import resume_profile_defaults
 from .models import Resume, ResumeTemplate, Section, SectionEntry, TemplateSectionType, Version, VisualTheme
 from .serializers import (
     ResumeCreateSerializer,
@@ -127,7 +128,9 @@ class ResumeDetail(APIView):
         resume = _get_resume_or_404(resume_id, request.user)
         if not resume:
             return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
-        return Response(ResumeDetailSerializer(resume).data)
+        data = ResumeDetailSerializer(resume).data
+        data["profile_defaults"] = resume_profile_defaults(request)
+        return Response(data)
 
     @token_required
     def patch(self, request, resume_id):
@@ -607,7 +610,7 @@ class EntryListCreate(APIView):
             )
 
         max_order = section.entries.order_by("-order").values_list("order", flat=True).first()
-        new_order = (max_order or -1) + 1
+        new_order = 0 if max_order is None else max_order + 1
 
         entry = SectionEntry.objects.create(
             section=section,

@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import SectionItem from './section-item'
 import type {
     LocalSection,
     LocalEntry,
 } from '../../types/editor-panel/local-state'
 import { toLocalEntry } from '../../types/editor-panel/local-state'
-import type { SectionEntry } from '../../types/resume'
+import type { Resume, SectionEntry } from '../../types/resume'
 import {
     addEntry,
     deleteEntry,
@@ -22,7 +22,7 @@ import {
     arrayMove,
     useSortable,
 } from '@dnd-kit/sortable'
-import { Pencil, Plus, Minus, GripHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronUp, Pencil, GripHorizontal } from 'lucide-react'
 import ProjectModal from './modals/ProjectModal'
 import GithubModal from './modals/GithubModal'
 import type { Project, Repo } from '../../types/editor-panel/repos'
@@ -32,9 +32,11 @@ interface ResumeSectionProps {
     section: LocalSection
     isSectionReorderEnabled: boolean
     resumeId: string
+    profileDefaults?: Resume['profileDefaults']
     itemLabel: string
     onSectionCollapse: (sectionId: string) => void
     onEntriesChanged: (sectionId: string, entries: LocalEntry[]) => void
+    onEntryExpanded: (sectionId: string, entryId: string) => void
     onEntryUpdated: (sectionId: string, entry: SectionEntry) => void
     onRenderRequest: () => void
     onImportRepos: (sectionKey: string, importedRepos: Project[]) => void
@@ -44,9 +46,11 @@ const ResumeSection = ({
     section,
     isSectionReorderEnabled,
     resumeId,
+    profileDefaults,
     itemLabel,
     onSectionCollapse,
     onEntriesChanged,
+    onEntryExpanded,
     onEntryUpdated,
     onRenderRequest,
     onImportRepos,
@@ -61,6 +65,10 @@ const ResumeSection = ({
     >('auth')
     const [isImportingProjects, setIsImportingProjects] = useState(false)
 
+    useEffect(() => {
+        if (section.entries.length <= 1) setReorderEnabled(false)
+    }, [section.entries.length])
+
     const { attributes, listeners, setNodeRef, transform, transition } =
         useSortable({
             id: `section-${section.id}`,
@@ -74,6 +82,7 @@ const ResumeSection = ({
                 ...toLocalEntry(newEntry),
                 isCollapsed: false,
             }
+            onEntryExpanded(section.id, localEntry.id)
             onEntriesChanged(section.id, [...section.entries, localEntry])
         } catch (err) {
             console.error('[ResumeSection] addEntry failed:', err)
@@ -94,6 +103,8 @@ const ResumeSection = ({
     }
 
     const handleEntryCollapseToggle = (entryId: string) => {
+        const entry = section.entries.find((item) => item.id === entryId)
+        if (entry?.isCollapsed) onEntryExpanded(section.id, entryId)
         onEntriesChanged(
             section.id,
             section.entries.map((e) =>
@@ -286,33 +297,35 @@ const ResumeSection = ({
                     className="resume-section-topbar-controls"
                     style={{ minWidth: '11rem' }}
                 >
-                    <div
-                        className="section-item-toolbar"
-                        style={{
-                            display: isSectionReorderEnabled
-                                ? 'none'
-                                : section.isCollapsed
-                                  ? 'none'
-                                  : 'flex',
-                        }}
-                    >
-                        <button
-                            className={`item-reorder-toggle-button ${isReorderEnabled ? 'save' : 'edit'}`}
-                            onClick={() => {
-                                if (!isReorderEnabled) handleCollapseAll()
-                                setReorderEnabled((prev) => !prev)
+                    {section.entries.length > 1 && (
+                        <div
+                            className="section-item-toolbar"
+                            style={{
+                                display: isSectionReorderEnabled
+                                    ? 'none'
+                                    : section.isCollapsed
+                                      ? 'none'
+                                      : 'flex',
                             }}
                         >
-                            <>
-                                {!isReorderEnabled && (
-                                    <Pencil className="lucide-button-icon" />
-                                )}
-                                <span>
-                                    {isReorderEnabled ? 'Save' : 'Reorder'}{' '}
-                                </span>
-                            </>
-                        </button>
-                    </div>
+                            <button
+                                className={`item-reorder-toggle-button ${isReorderEnabled ? 'save' : 'edit'}`}
+                                onClick={() => {
+                                    if (!isReorderEnabled) handleCollapseAll()
+                                    setReorderEnabled((prev) => !prev)
+                                }}
+                            >
+                                <>
+                                    {!isReorderEnabled && (
+                                        <Pencil className="lucide-button-icon" />
+                                    )}
+                                    <span>
+                                        {isReorderEnabled ? 'Save' : 'Reorder'}{' '}
+                                    </span>
+                                </>
+                            </button>
+                        </div>
+                    )}
 
                     <div
                         className="section-collapse-container"
@@ -327,11 +340,17 @@ const ResumeSection = ({
                                 if (Date.now() - lastDrag < 180) return
                                 onSectionCollapse(section.id)
                             }}
+                            aria-label={
+                                section.isCollapsed
+                                    ? `Expand ${section.sectionType.displayName}`
+                                    : `Collapse ${section.sectionType.displayName}`
+                            }
+                            aria-expanded={!section.isCollapsed}
                         >
                             {section.isCollapsed ? (
-                                <Plus className="lucide-icon" />
+                                <ChevronDown className="lucide-icon" />
                             ) : (
-                                <Minus className="lucide-icon collapse-icon" />
+                                <ChevronUp className="lucide-icon collapse-icon" />
                             )}
                         </button>
                     </div>
@@ -357,6 +376,8 @@ const ResumeSection = ({
                                     <SectionItem
                                         key={entry.id}
                                         entry={entry}
+                                        sectionKey={section.sectionType.key}
+                                        profileDefaults={profileDefaults}
                                         label={itemLabel}
                                         placeholder={
                                             section.sectionType.entryHintText
