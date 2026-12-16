@@ -575,7 +575,8 @@ def test_compile_failure_rolls_back_entire_switch(api_client, user, sample_resum
         format="json",
     )
     assert res.status_code == 422
-    assert "Fatal LaTeX compile error" in res.json()["error"]
+    assert "rolled back" in res.json()["error"]
+    assert "Fatal LaTeX compile error" not in res.json()["error"]
 
     # Verify rollback in DB
     sample_resume.refresh_from_db()

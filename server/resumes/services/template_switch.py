@@ -277,6 +277,8 @@ def apply_switch(resume: Resume, plan: SwitchPlan) -> dict:
 
     with transaction.atomic():
         locked = Resume.objects.select_for_update().get(pk=resume.pk)
+        list(locked.sections.select_for_update().order_by("pk"))
+        plan = plan_switch(locked, plan.template, plan.theme)
 
         # 1. Update existing sections
         for action in plan.section_updates:

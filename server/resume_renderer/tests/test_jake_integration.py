@@ -221,7 +221,7 @@ def test_existing_templates_render_byte_identical_to_golden_fixtures(django_user
             )
 
         r.latex_cache_valid = False
-        actual_latex = assemble_resume_latex(r)
+        actual_latex = assemble_resume_latex(r, persist=False)
 
         fixture_path = os.path.join(fixtures_dir, fixture_filename)
         with open(fixture_path, "r", encoding="utf-8") as f:

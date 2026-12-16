@@ -20,6 +20,7 @@ interface SpeechRecLike {
 
 interface ItemTextAreaProps {
     desc: string
+    placeholder: string
     lastGeneratedNormalized: string
     updateDesc: (updatedDesc: string) => void
     // FIX: Add density to the accepted arguments!
@@ -35,6 +36,7 @@ interface ItemTextAreaProps {
 
 const ItemTextArea = ({
     desc = '',
+    placeholder,
     lastGeneratedNormalized,
     updateDesc,
     onGenerateClicked,
@@ -106,14 +108,16 @@ const ItemTextArea = ({
     useEffect(() => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current)
 
-        timeoutRef.current = window.setTimeout(() => {
+        if (textVal === desc || generateStatus === 'loading') return
+
+        timeoutRef.current = setTimeout(() => {
             updateDesc(textVal)
         }, 2000)
 
         return () => {
             if (timeoutRef.current) clearTimeout(timeoutRef.current)
         }
-    }, [textVal, updateDesc])
+    }, [desc, generateStatus, textVal, updateDesc])
 
     useEffect(() => {
         setTextVal(desc)
@@ -151,7 +155,9 @@ const ItemTextArea = ({
                     ref={textareaRef}
                     className="item-description-textarea"
                     value={textVal}
-                    placeholder="Describe your experience..."
+                    placeholder={
+                        placeholder || 'Add details for this section...'
+                    }
                     onChange={(event) => {
                         setTextVal(event.target.value)
                     }}
@@ -196,10 +202,12 @@ const ItemTextArea = ({
                         }`}
                         disabled={
                             generateStatus === 'loading' ||
+                            normalizeText(textVal) === '' ||
                             (!hasMeaningfulChanges &&
                                 generateButtonLabel === 'Generate')
                         }
                         onClick={() => {
+                            if (timeoutRef.current) clearTimeout(timeoutRef.current)
                             const cleanedText = textVal.replace(
                                 /\n\s*\n+/g,
                                 '\n\n'

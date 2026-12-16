@@ -40,7 +40,6 @@ EDUCATION_SCHEMA: Dict[str, Any] = {
             "institute": {"type": "string"},
             "year": {"type": "string"},
             "cpi": {"type": "string"},
-            "note": {"type": "string"},
         },
     },
 }

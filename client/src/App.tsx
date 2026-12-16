@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import EditorPanel from './components/editor-panel/editor-layout'
@@ -42,12 +42,11 @@ function App() {
                     try {
                         const result = await renderResume(resumeId)
                         if (!cancelled) {
-                            setPdfUrl((prev) => {
-                                if (prev) URL.revokeObjectURL(prev)
-                                return result.pdfUrl
-                            })
+                            setPdfUrl(result.pdfUrl)
                             setLatexCode(result.latexCode)
                             setRenderStatus('success')
+                        } else {
+                            URL.revokeObjectURL(result.pdfUrl)
                         }
                     } catch (renderErr) {
                         console.error('[App] Initial render failed:', renderErr)
@@ -67,7 +66,8 @@ function App() {
         }
     }, [token, resumeId])
 
-    // Clean up blob URL on unmount
+    // The app owns PDF URLs. Release the previous URL after the viewer switches
+    // documents, and release the final URL when the app unmounts.
     useEffect(() => {
         return () => {
             if (pdfUrl) URL.revokeObjectURL(pdfUrl)
@@ -82,7 +82,6 @@ function App() {
     }
 
     const handlePdfUpdate = (newPdfUrl: string, newLatexCode: string) => {
-        if (pdfUrl) URL.revokeObjectURL(pdfUrl)
         setPdfUrl(newPdfUrl)
         setLatexCode(newLatexCode)
     }
@@ -91,18 +90,23 @@ function App() {
         setResume(updatedResume)
     }
 
+    const latestRender = useRef(0)
+
     const handleRenderRequest = async () => {
         if (!resumeId) return
+        const requestId = ++latestRender.current
         setRenderStatus('loading')
         try {
             const result = await renderResume(resumeId)
-            setPdfUrl((prev) => {
-                if (prev) URL.revokeObjectURL(prev)
-                return result.pdfUrl
-            })
+            if (requestId !== latestRender.current) {
+                URL.revokeObjectURL(result.pdfUrl)
+                return
+            }
+            setPdfUrl(result.pdfUrl)
             setLatexCode(result.latexCode)
             setRenderStatus('success')
         } catch (err) {
+            if (requestId !== latestRender.current) return
             console.error('[App] Render failed:', err)
             setRenderStatus('error')
         }

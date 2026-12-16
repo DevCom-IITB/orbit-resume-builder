@@ -12,6 +12,9 @@ import type {
     SwitchTemplateSuccessResponse,
     TemplateSectionManifest,
     VisualTheme,
+    RefitPreview,
+    GenerationStatus,
+    FittingReport,
 } from '../types/resume'
 import type { Repo } from '../types/editor-panel/repos'
 
@@ -57,45 +60,79 @@ interface RawVisualTheme extends RawKeyName {
     compatible_families?: string[]
 }
 
-interface RawEntry {
+interface RawSectionEntry {
     id: string
     order: number
     raw_input: string
     content: unknown
-    generation_status: SectionEntry['generationStatus']
     improvement_suggestion?: string
     improvement_example?: string
     example?: string
+    generation_status: GenerationStatus
+    content_origin?: 'unknown' | 'ai' | 'manual'
+    fitting?: FittingReport
 }
 
-interface RawSection {
+interface RawSectionType {
+    key: string
+    display_name: string
+    allow_multiple_entries: boolean
+    entry_hint_text: string
+}
+
+interface RawResumeSection {
     id: string
-    section_type: RawKeyName & {
-        allow_multiple_entries: boolean
-        entry_hint_text: string
-    }
+    section_type: RawSectionType
     order: number
     is_visible: boolean
-    entries?: RawEntry[]
+    entries?: RawSectionEntry[]
+}
+
+interface RawTemplateSummary {
+    key: string
+    display_name: string
+    font_default?: string
+    accent_default?: string
+    line_spacing_default?: string
+    word_spacing_default?: string
+}
+
+interface RawVisualThemeSummary {
+    key: string
+    display_name: string
+}
+
+interface RawResume {
+    id: string
+    title: string
+    template: RawTemplateSummary
+    visual_theme: RawVisualThemeSummary
+    pages: number
+    profile_defaults?: Resume['profileDefaults']
+    config_override?: Record<string, unknown>
+    is_pinned: boolean
+    sections?: RawResumeSection[]
+    created_at: string
+    updated_at: string
 }
 
 interface RawResumeListItem {
     id: string
     title: string
-    template: RawKeyName
-    visual_theme: RawKeyName
+    template: { key: string; display_name: string }
+    visual_theme: { key: string; display_name: string }
     is_pinned: boolean
     created_at: string
     updated_at: string
 }
 
-interface RawResume extends RawResumeListItem {
-    pages: number
-    config_override?: Record<string, unknown>
-    sections?: RawSection[]
+interface RawVisualTheme {
+    key: string
+    display_name: string
+    compatible_families?: string[]
 }
 
-interface RawTemplate extends RawKeyName {
+interface RawResumeTemplate extends RawKeyName {
     default_theme_key?: string
     fonts?: { key: string; label: string }[]
     accents?: string[]
@@ -123,7 +160,7 @@ function mapTheme(t: RawVisualTheme): VisualTheme {
     }
 }
 
-function mapEntry(raw: RawEntry): SectionEntry {
+function mapEntry(raw: RawSectionEntry): SectionEntry {
     return {
         id: raw.id,
         order: raw.order,
@@ -132,10 +169,12 @@ function mapEntry(raw: RawEntry): SectionEntry {
         generationStatus: raw.generation_status,
         improvementSuggestion: raw.improvement_suggestion,
         improvementExample: raw.improvement_example ?? raw.example,
+        contentOrigin: raw.content_origin,
+        fitting: raw.fitting,
     }
 }
 
-function mapSection(raw: RawSection): ResumeSection {
+function mapSection(raw: RawResumeSection): ResumeSection {
     return {
         id: raw.id,
         sectionType: {
@@ -167,6 +206,7 @@ function mapResume(raw: RawResume): Resume {
             displayName: raw.visual_theme.display_name,
         },
         pages: raw.pages,
+        profileDefaults: raw.profile_defaults,
         configOverride: raw.config_override ?? {},
         isPinned: raw.is_pinned,
         sections: (raw.sections ?? []).map(mapSection),
@@ -193,7 +233,7 @@ function mapListItem(raw: RawResumeListItem): ResumeListItem {
     }
 }
 
-function mapTemplate(raw: RawTemplate): ResumeTemplate {
+function mapTemplate(raw: RawResumeTemplate): ResumeTemplate {
     return {
         key: raw.key,
         displayName: raw.display_name,
@@ -234,13 +274,19 @@ function mapTemplate(raw: RawTemplate): ResumeTemplate {
 
 export async function listTemplates(): Promise<ResumeTemplate[]> {
     const res = await APIInstance.get('/api/resumes/templates/')
-    return (res.data as RawTemplate[]).map(mapTemplate)
+    return (res.data as RawResumeTemplate[]).map(mapTemplate)
 }
 
 export async function listThemes(family?: string): Promise<VisualTheme[]> {
     const params = family ? { family } : {}
     const res = await APIInstance.get('/api/resumes/themes/', { params })
-    return (res.data as RawVisualTheme[]).map(mapTheme)
+    return res.data.map(
+        (t: RawVisualTheme): VisualTheme => ({
+            key: t.key,
+            displayName: t.display_name,
+            compatibleFamilies: t.compatible_families ?? [],
+        })
+    )
 }
 
 // ============================================================================
@@ -383,6 +429,18 @@ export async function extractResumeText(file: File): Promise<string> {
     return res.data.text as string
 }
 
+export async function getEntry(
+    resumeId: string,
+    sectionId: string,
+    entryId: string
+): Promise<SectionEntry> {
+    const response = await APIInstance.get(
+        `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/`,
+        { timeout: 5000 }
+    )
+    return mapEntry(response.data)
+}
+
 export async function updateEntry(
     resumeId: string,
     sectionId: string,
@@ -500,12 +558,13 @@ const toGenerationError = (
 export async function generateEntry(
     resumeId: string,
     sectionId: string,
-    entryId: string
+    entryId: string,
+    fitToLine = true
 ): Promise<SectionEntry> {
     try {
         const start = await APIInstance.post(
             `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/generate/`,
-            null,
+            { fit_to_line: fitToLine },
             { params: { async: 1 } }
         )
         if (start.status !== 202) return mapEntry(start.data)
@@ -541,6 +600,29 @@ export async function generateEntry(
         }
         throw err
     }
+}
+
+export async function previewRefit(
+    resumeId: string,
+    includeManual: boolean
+): Promise<RefitPreview> {
+    const res = await APIInstance.post<RefitPreview>(
+        `/api/resumes/${resumeId}/refit/preview/`,
+        { include_manual: includeManual }
+    )
+    return res.data
+}
+
+export async function applyRefit(
+    resumeId: string,
+    token: string,
+    selectedIds: string[]
+): Promise<{ pdf?: string; latex?: string }> {
+    const res = await APIInstance.post<{ pdf?: string; latex?: string }>(
+        `/api/resumes/${resumeId}/refit/apply/`,
+        { token, selected_ids: selectedIds }
+    )
+    return res.data
 }
 
 export function base64ToPdfBlobUrl(pdfBase64: string): string {

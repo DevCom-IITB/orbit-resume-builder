@@ -33,6 +33,7 @@ staticfiles/
 .env
 .eslintcache
 exclude/
+docs
 
 # Logs
 logs
@@ -63,8 +64,12 @@ dist-ssr
 
 # Local databases
 chroma_db/
+*chroma_db/
 db.sqlite3
 db.sqlite3-journal
 # notes
 out.md
 notes/*
+
+# Local fallback Chroma data
+/server/None/

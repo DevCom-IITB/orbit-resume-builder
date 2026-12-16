@@ -127,7 +127,7 @@ def test_education_happy_path():
     assert r"\cvsection{Education}" in out
     assert r"\cventry" in out
     assert r"\item {CPI/Score: 9.5/10}" in out
-    assert r"\item {Minor in Data Science}" in out
+    assert "Minor in Data Science" not in out
     assert balanced(out)
 
 

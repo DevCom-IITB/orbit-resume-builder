@@ -1,11 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import GeneratedTextArea from './generated-textarea'
 import ItemTextArea from './item-textarea'
+import ProfileEntryFields from './ProfileEntryFields'
+import type { Resume } from '../../types/resume'
 import type { LocalEntry } from '../../types/editor-panel/local-state'
 import {
     generateEntry as apiGenerateEntry,
     getFollowups,
     updateEntry,
+    getEntry,
     type LLMGenerationErrorPayload,
 } from '../../lib/api'
 import { GenerationFeedbackModal } from './GenerationFeedbackModal'
@@ -18,11 +21,13 @@ import { Lightbulb, Trash2, GripHorizontal, Plus, Minus } from 'lucide-react'
 
 interface SectionItemProps {
     entry: LocalEntry
+    sectionKey: string
+    profileDefaults?: Resume['profileDefaults']
     label: string
+    placeholder: string
     displayIndex: number
     resumeId: string
     sectionId: string
-    sectionKey?: string
     isReorderEnabled: boolean
     onToggleCollapse: (entryId: string) => void
     onEntryUpdated: (entry: import('../../types/resume').SectionEntry) => void
@@ -32,11 +37,13 @@ interface SectionItemProps {
 
 const SectionItem = ({
     entry,
+    sectionKey,
+    profileDefaults,
     label,
+    placeholder,
     displayIndex,
     resumeId,
     sectionId,
-    sectionKey,
     isReorderEnabled,
     onToggleCollapse,
     onEntryUpdated,
@@ -49,10 +56,12 @@ const SectionItem = ({
         text: string
     } | null>(null)
     const [isGenerating, setIsGenerating] = useState(false)
+    const [isFitting, setIsFitting] = useState(false)
     const [generateError, setGenerateError] = useState(false)
     const [feedback, setFeedback] = useState<LLMGenerationErrorPayload | null>(
         null
     )
+    const lastAttempt = useRef({ text: entry.rawInput, fitToLine: true })
     const [lastGeneratedInput, setLastGeneratedInput] = useState(
         entry.generationStatus === 'done' && entry.content != null
             ? entry.rawInput
@@ -77,10 +86,30 @@ const SectionItem = ({
 
     const handleGenerateClick = async (
         textVal: string,
+        fitToLine = true,
         skipFollowups = false
     ) => {
+        lastAttempt.current = { text: textVal, fitToLine }
         setIsGenerating(true)
         setGenerateError(false)
+        let settled = false
+        let pollTimer: ReturnType<typeof setTimeout> | undefined
+        const pollForDraft = async () => {
+            if (settled) return
+            try {
+                const draft = await getEntry(resumeId, sectionId, entry.id)
+                if (settled) return
+                if (draft?.fitting?.status === 'fitting') {
+                    setIsFitting(true)
+                    onEntryUpdated(draft)
+                    onRenderRequest()
+                    return
+                }
+            } catch {
+                // The generation request reports any failure to the editor.
+            }
+            if (!settled) pollTimer = setTimeout(pollForDraft, 2500)
+        }
         try {
             // Ask up to 3 questions once per version of the notes, then write.
             const key = textVal.replace(/\s+/g, ' ').trim()
@@ -106,11 +135,22 @@ const SectionItem = ({
             await updateEntry(resumeId, sectionId, entry.id, {
                 rawInput: textVal,
             })
+            if (fitToLine) pollTimer = setTimeout(pollForDraft, 2500)
             const updated = await apiGenerateEntry(
                 resumeId,
                 sectionId,
-                entry.id
+                entry.id,
+                fitToLine
             )
+            if (updated.generationStatus !== 'done' || updated.content == null) {
+                setGenerateError(true)
+                setFeedback({
+                    status: 409,
+                    error: 'generation_incomplete',
+                    message: 'Generation ended before saving any content. Your notes are saved. Try again.',
+                })
+                return
+            }
             setLastGeneratedInput(textVal)
             setFeedback(null)
             onEntryUpdated(updated)
@@ -160,21 +200,38 @@ const SectionItem = ({
                 })
             }
         } finally {
+            settled = true
+            clearTimeout(pollTimer)
+            setIsFitting(false)
             setIsGenerating(false)
         }
     }
 
+    const fitting = entry.fitting
+    useEffect(() => {
+        if (fitting?.status === 'partial') {
+            console.warn('[Orbit] Line fitting kept the best available wording', {
+                entryId: entry.id,
+                reason: fitting.reason,
+                code: fitting.error?.code,
+            })
+        }
+    }, [entry.id, fitting])
+
+    const saveContent = async (content: unknown) => {
+        const updated = await updateEntry(resumeId, sectionId, entry.id, {
+            content,
+        })
+        onEntryUpdated(updated)
+        onRenderRequest()
+    }
+
     const handleUpdateContent = async (jsonText: string) => {
         try {
-            const parsed = JSON.parse(jsonText)
-            const updated = await updateEntry(resumeId, sectionId, entry.id, {
-                content: parsed,
-            })
-            onEntryUpdated(updated)
-            // Manual JSON edits also refresh the PDF preview.
-            onRenderRequest()
+            await saveContent(JSON.parse(jsonText))
         } catch (err) {
             console.error('[SectionItem] Content save failed:', err)
+            throw err
         }
     }
 
@@ -184,12 +241,19 @@ const SectionItem = ({
           ? 'error'
           : 'success'
     const generateButtonLabel = isGenerating
-        ? 'Generating...'
+        ? isFitting
+            ? 'Fitting lines…'
+            : 'Generating...'
         : generateError
           ? 'Retry'
           : 'Generate'
 
     const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+    const profileSection =
+        sectionKey === 'header' || sectionKey === 'education'
+            ? sectionKey
+            : null
 
     return (
         <div
@@ -263,13 +327,29 @@ const SectionItem = ({
                     entry.isCollapsed ? 'collapsed' : 'expanded'
                 }`}
             >
+                {profileSection ? (
+                    <div inert={entry.isCollapsed}>
+                        <ProfileEntryFields
+                            section={profileSection}
+                            content={entry.content}
+                            defaults={
+                                profileSection === 'header' ||
+                                displayIndex === 0
+                                    ? profileDefaults?.[profileSection]
+                                    : undefined
+                            }
+                            onSave={saveContent}
+                        />
+                    </div>
+                ) : (
                 <div className="section-item-inner-card">
                     <ItemTextArea
                         sectionKey={sectionKey}
+                        placeholder={placeholder}
                         desc={entry.rawInput}
                         updateDesc={handleUpdateRawInput}
-                        onGenerateClicked={(textVal) => {
-                            void handleGenerateClick(textVal)
+                        onGenerateClicked={(textVal, _density, fitToLine) => {
+                            void handleGenerateClick(textVal, fitToLine)
                         }}
                         generateStatus={generateStatus}
                         generateButtonLabel={generateButtonLabel}
@@ -320,6 +400,8 @@ const SectionItem = ({
                     )}
                 </div>
 
+                )}
+
                 {entry.content != null && !entry.isCollapsed && (
                     <BulletReview
                         resumeId={resumeId}
@@ -335,7 +417,10 @@ const SectionItem = ({
 
                 {!!contentAsString && !entry.isCollapsed && (
                     <GeneratedTextArea
-                        generatedText={contentAsString}
+                        generatedText={
+                            contentAsString ||
+                            (profileSection === 'education' ? '[]' : '{}')
+                        }
                         updateGeneratedText={handleUpdateContent}
                     />
                 )}
@@ -347,7 +432,7 @@ const SectionItem = ({
                     onSkip={() => {
                         const text = followups.text
                         setFollowups(null)
-                        void handleGenerateClick(text, true)
+                        void handleGenerateClick(text, lastAttempt.current.fitToLine, true)
                     }}
                     onSubmit={(answers) => {
                         const extra = followups.questions
@@ -362,7 +447,7 @@ const SectionItem = ({
                             ? `${followups.text.trim()}\n\nExtra details from the student:\n${extra}`
                             : followups.text
                         setFollowups(null)
-                        void handleGenerateClick(text, true)
+                        void handleGenerateClick(text, lastAttempt.current.fitToLine, true)
                     }}
                 />
             )}
@@ -371,7 +456,10 @@ const SectionItem = ({
                 onClose={() => setFeedback(null)}
                 onRetry={() => {
                     setFeedback(null)
-                    void handleGenerateClick(entry.rawInput)
+                    void handleGenerateClick(
+                        lastAttempt.current.text,
+                        lastAttempt.current.fitToLine
+                    )
                 }}
                 onEditInput={() => {
                     setFeedback(null)

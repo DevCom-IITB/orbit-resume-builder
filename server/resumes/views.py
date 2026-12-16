@@ -1,5 +1,8 @@
 import base64
+import logging
 
+from django.db import transaction
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status
@@ -17,6 +20,8 @@ from resume_renderer.services.prompts import (
     build_resume_prompt,
     clean_followup_questions,
 )
+from resume_renderer.services.lite_preprocessing import organize_input
+from resume_renderer.services.llm_rate_limiter import rate_limiter
 from resume_renderer.services.renderer import assemble_resume_latex, compile_latex
 from resume_renderer.services.security import (
     check_user_restriction,
@@ -30,6 +35,7 @@ from resume_renderer.views import _unpack_llm_response
 from utils.token_dec import token_required
 
 from . import jobs, versions as version_log
+from .services.profile_defaults import resume_profile_defaults
 from .models import Resume, ResumeTemplate, Section, SectionEntry, TemplateSectionType, Version, VisualTheme
 from .serializers import (
     ResumeCreateSerializer,
@@ -44,6 +50,8 @@ from .serializers import (
     VisualThemeSerializer,
 )
 from rag.retrieval.filtering import SectionKey
+
+logger = logging.getLogger(__name__)
 
 
 def _get_resume_or_404(resume_id, user):
@@ -226,7 +234,9 @@ class ResumeDetail(APIView):
         resume = _get_resume_or_404(resume_id, request.user)
         if not resume:
             return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
-        return Response(ResumeDetailSerializer(resume).data)
+        data = ResumeDetailSerializer(resume).data
+        data["profile_defaults"] = resume_profile_defaults(request)
+        return Response(data)
 
     @token_required
     def patch(self, request, resume_id):
@@ -287,6 +297,8 @@ class ResumeDuplicate(APIView):
                     raw_input=entry.raw_input,
                     content=entry.content,
                     generation_status=entry.generation_status,
+                    content_origin=entry.content_origin,
+                    fitting=entry.fitting,
                 )
 
         return Response(
@@ -304,7 +316,13 @@ class RenderResumeView(APIView):
             return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
 
         try:
-            latex = assemble_resume_latex(resume)
+            # A draft preview must not overwrite the finished entry's LaTeX cache.
+            has_draft = SectionEntry.objects.filter(
+                section__resume=resume, fitting__status="fitting"
+            ).exists()
+            if not has_draft:
+                resume.refresh_from_db(fields=["latex_cache_valid", "cached_latex"])
+            latex = assemble_resume_latex(resume, persist=not has_draft)
             pdf_bytes = compile_latex(latex)
             pdf_b64 = base64.b64encode(pdf_bytes).decode("utf-8")
             return Response({"pdf": pdf_b64, "latex": latex})
@@ -321,26 +339,70 @@ class RenderResumeView(APIView):
                 metadata={"error": str(exc)},
             )
             return Response(
-                {"error": f"Rendering security violation: {str(exc)}"},
+                {"error": "Resume rendering failed security validation."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        except Exception as exc:
-            return Response({"error": f"Resume compilation failed: {str(exc)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return Response(
+                {"error": "Resume compilation failed."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
-def _rollback_style(resume, pre_style: dict) -> None:
-    """Revert resume.config_override["style"] to pre_style after a compile failure."""
-    from django.db import transaction
+@method_decorator(csrf_exempt, name="dispatch")
+class RefitPreviewView(APIView):
+    @token_required
+    def post(self, request, resume_id):
+        from .services.refit import preview_refit
+        resume = _get_resume_or_404(resume_id, request.user)
+        if not resume:
+            return Response({"error": "not found"}, status=404)
+        include = request.data.get("include_manual", False)
+        if type(include) is not bool:
+            return Response({"error": "include_manual must be a boolean."}, status=400)
+        ldap_id = request.user.username
+        restriction = check_user_restriction(ldap_id)
+        if restriction is not None:
+            return Response(
+                {"error": "account_restricted",
+                 "message": "AI generation is temporarily restricted for this account."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        quota = rate_limiter.check_and_acquire(ldap_id)
+        if not quota.is_allowed:
+            return Response(
+                {"error": "llm_rate_limit_exceeded", "limit_type": quota.limit_type,
+                 "message": quota.message, "retry_after": quota.retry_after},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        try:
+            return Response(preview_refit(resume, request.user, include))
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=409)
 
-    with transaction.atomic():
-        locked = Resume.objects.select_for_update().get(pk=resume.pk)
-        config = {**(locked.config_override or {}), "style": pre_style}
-        locked.config_override = config
-        locked.latex_cache_valid = False
-        locked.save(update_fields=["config_override", "latex_cache_valid", "updated_at"])
 
-    resume.config_override = locked.config_override
-    resume.latex_cache_valid = False
+@method_decorator(csrf_exempt, name="dispatch")
+class RefitApplyView(APIView):
+    @token_required
+    def post(self, request, resume_id):
+        from django.core import signing
+        from .services.refit import apply_refit
+        resume = _get_resume_or_404(resume_id, request.user)
+        if not resume:
+            return Response({"error": "not found"}, status=404)
+        token = request.data.get("token")
+        selected = request.data.get("selected_ids")
+        if (not isinstance(token, str) or not isinstance(selected, list)
+                or not all(isinstance(s, str) for s in selected) or len(selected) != len(set(selected))):
+            return Response({"error": "Provide token and unique selected_ids."}, status=400)
+        try:
+            return Response(apply_refit(resume, request.user, token, selected))
+        except signing.BadSignature:
+            return Response({"error": "Preview is invalid or expired. Preview again."}, status=409)
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=409)
+        except Exception:
+            return Response({"error": "PDF compilation failed; accepted changes were rolled back."}, status=422)
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -372,34 +434,21 @@ class ResumeStyleView(APIView):
         )
 
         try:
-            patch = validate_style_patch(dict(request.data), resume.template)
+            with transaction.atomic():
+                resume = Resume.objects.select_for_update().get(pk=resume.pk)
+                patch = validate_style_patch(dict(request.data), resume.template)
+                if not apply_style(resume, patch):
+                    return Response({"changed": False, "style": resolve_style(resume)})
+
+                latex = assemble_resume_latex(resume)
+                pdf_bytes = compile_latex(latex)
         except drf_serializers.ValidationError as exc:
             return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
-
-        pre_style = resolve_style(resume)
-        changed = apply_style(resume, patch)
-
-        if not changed:
-            return Response({
-                "changed": False,
-                "style": resolve_style(resume),
-            })
-
-        # Re-assemble and compile with the new style
-        try:
-            latex = assemble_resume_latex(resume)
-            pdf_bytes = compile_latex(latex)
-        except Exception as exc:
-            _rollback_style(resume, pre_style)
-            log_excerpt = str(exc)[-2000:]
+        except Exception:
+            logger.exception("Resume style render failed")
             return Response(
-                {
-                    "error": (
-                        "LaTeX compilation failed after style change. "
-                        "The style has been rolled back to its previous value.\n"
-                        f"{log_excerpt}"
-                    )
-                },
+                {"error": "LaTeX compilation failed after style change. "
+                          "The style has been rolled back to its previous value."},
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
 
@@ -537,15 +586,13 @@ class ResumeTemplateSwitchView(APIView):
         try:
             result = apply_switch(resume, plan)
             return Response(result, status=status.HTTP_200_OK)
-        except Exception as exc:
-            resume.refresh_from_db()
-            log_excerpt = str(exc)[-2000:]
+        except Exception:
+            logger.exception("Resume template switch failed")
             return Response(
                 {
                     "error": (
                         "LaTeX compilation failed after template switch. "
-                        "The switch has been rolled back to its previous state.\n"
-                        f"{log_excerpt}"
+                        "The switch has been rolled back to its previous state."
                     )
                 },
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -676,8 +723,7 @@ class EntryListCreate(APIView):
 
         version_log.snapshot(resume, request.user)
         max_order = section.entries.order_by("-order").values_list("order", flat=True).first()
-        new_order = (max_order or -1) + 1
-        # Ready-made content (e.g. from structured fields) skips the LLM.
+        new_order = 0 if max_order is None else max_order + 1
         content = request.data.get("content")
 
         entry = SectionEntry.objects.create(
@@ -696,6 +742,16 @@ class EntryListCreate(APIView):
 @method_decorator(csrf_exempt, name="dispatch")
 class EntryDetail(APIView):
     @token_required
+    def get(self, request, resume_id, section_id, entry_id):
+        entry = SectionEntry.objects.filter(
+            pk=entry_id, section_id=section_id, section__resume_id=resume_id,
+            section__resume__owner=request.user,
+        ).first()
+        if entry is None:
+            return Response({"error": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(SectionEntrySerializer(entry).data)
+
+    @token_required
     def patch(self, request, resume_id, section_id, entry_id):
         resume = _get_resume_or_404(resume_id, request.user)
         if not resume:
@@ -709,20 +765,33 @@ class EntryDetail(APIView):
 
         if "content" in request.data or "order" in request.data:
             version_log.snapshot(resume, request.user)
-        if "raw_input" in request.data:
+        fields = []
+        if "raw_input" in request.data and request.data["raw_input"] != entry.raw_input:
             entry.raw_input = request.data["raw_input"]
+            fields.append("raw_input")
         if "content" in request.data:
             entry.content = request.data["content"]
-            # Hand-written content is as final as generated content.
-            entry.generation_status = "done" if entry.content else "pending"
+            entry.content_origin = "manual"
+            entry.fitting = {}
+            entry.generation_status = "done"
+            fields.extend(["content", "content_origin", "fitting", "generation_status"])
         if "order" in request.data:
             entry.order = int(request.data["order"])
-        if "content" in request.data or "order" in request.data:
-            # Both change the rendered document, so drop the cached LaTeX.
-            resume.latex_cache_valid = False
-            resume.save(update_fields=["latex_cache_valid"])
+            fields.append("order")
+        if fields and "content" not in fields:
+            if entry.generation_status == "generating":
+                entry.generation_status = "done" if entry.content is not None else "pending"
+                fields.append("generation_status")
+            if (entry.fitting or {}).get("status") == "fitting":
+                entry.fitting = {}
+                fields.append("fitting")
 
-        entry.save()
+        if fields:
+            with transaction.atomic():
+                entry.save(update_fields=[*fields, "updated_at"])
+                if "content" in fields or "order" in fields:
+                    resume.latex_cache_valid = False
+                    resume.save(update_fields=["latex_cache_valid"])
         return Response(SectionEntrySerializer(entry).data)
 
     @token_required
@@ -800,6 +869,10 @@ class GenerateEntryView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        fit_to_line = request.data.get("fit_to_line", True)
+        if type(fit_to_line) is not bool:
+            return Response({"error": "fit_to_line must be a boolean."}, status=400)
+
         # 3. Check for prompt injection signal in untrusted user input
         if detect_prompt_injection(entry.raw_input):
             record_user_violation(
@@ -846,11 +919,17 @@ class GenerateEntryView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
+        # Each generation owns one revision until it publishes its draft.
+        revision = timezone.now()
+        if not SectionEntry.objects.filter(pk=entry.pk, updated_at=entry.updated_at).update(
+            generation_status="generating", updated_at=revision,
+        ):
+            return Response(
+                {"error": "entry_changed", "message": "This entry changed. Try generating again."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        entry.updated_at = revision
         version_log.snapshot(resume, request.user)
-
-        # Mark as generating
-        entry.generation_status = "generating"
-        entry.save(update_fields=["generation_status"])
 
         try:
             # Only these section types have a senior-resume retrieval repository.
@@ -871,18 +950,16 @@ class GenerateEntryView(APIView):
                         top_m=3,
                     )
                     retrieved_context = rag_result.get("retrieved_context")
-                    if retrieved_context:
-                        print("\n==================== [RAG RETRIEVAL PIPELINE] ====================")
-                        print(f"Query/Input: {repr(entry.raw_input[:100])}...")
-                        print(f"Retrieved {len(retrieved_context)} context chunks for LLM Generation:")
-                        for idx, ctx in enumerate(retrieved_context):
-                            print(f"  * Chunk #{idx+1} | Score: {ctx.get('score')} | Section: {ctx.get('section_key')} | Title: {ctx.get('entry_title')}")
-                            print(f"    Content: {repr(ctx.get('chunk')[:150])}...")
-                        print("==================================================================\n")
                 except Exception as rag_exc:
                     # Don't crash generation if retrieval fails — proceed without context.
-                    print(f"[WARN] RAG retrieval failed: {rag_exc}")
+                    logger.warning(f"RAG retrieval failed: {rag_exc}")
                     retrieved_context = None
+
+            lite_context = organize_input(
+                entry.raw_input, stdef.key, cache_scope=f"{resume.id}:{entry.id}"
+            )
+
+            gen_schema = stdef.json_schema
 
             prompt = build_resume_prompt(
                 section_type=stdef.key,
@@ -890,12 +967,25 @@ class GenerateEntryView(APIView):
                 current_content=entry.content,
                 stdef=stdef,
                 retrieved_context=retrieved_context,
+                lite_context=lite_context,
+                response_schema=gen_schema,
             )
-            entry.last_sent_prompt = prompt
-            entry.save(update_fields=["last_sent_prompt"])
+            SectionEntry.objects.filter(pk=entry.pk, updated_at=entry.updated_at).update(
+                last_sent_prompt=prompt,
+            )
 
             llm = LLMClient()
-            raw_output = llm.generate_json(prompt)
+            response_schema = {
+                "type": "object",
+                "properties": {
+                    "generated_content": gen_schema,
+                    "improvement_suggestion": {"type": "string"},
+                    "example": {"type": "string"},
+                },
+                "required": ["generated_content", "improvement_suggestion", "example"],
+                "additionalProperties": False,
+            }
+            raw_output = llm.generate_json(prompt, response_schema=response_schema)
             response_data = _unpack_llm_response(raw_output)
             if response_data is None:
                 entry.generation_status = "failed"
@@ -930,8 +1020,9 @@ class GenerateEntryView(APIView):
                     ip_address=ip_address,
                     metadata={"error": err_msg, "raw_snippet": str(raw_output)[:300]},
                 )
-                entry.generation_status = "failed"
-                entry.save(update_fields=["generation_status"])
+                SectionEntry.objects.filter(pk=entry.pk, updated_at=entry.updated_at).update(
+                    generation_status="failed",
+                )
                 return Response(
                     {
                         "error": "invalid_llm_json",
@@ -952,8 +1043,9 @@ class GenerateEntryView(APIView):
                     ip_address=ip_address,
                     metadata={"input_snippet": entry.raw_input[:200]},
                 )
-                entry.generation_status = "failed"
-                entry.save(update_fields=["generation_status"])
+                SectionEntry.objects.filter(pk=entry.pk, updated_at=entry.updated_at).update(
+                    generation_status="failed",
+                )
                 return Response(
                     {
                         "error": "invalid_resume_content",
@@ -962,25 +1054,90 @@ class GenerateEntryView(APIView):
                     status=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 )
 
-            # Measure bullet widths and repair out-of-band ones (1 LLM retry).
-            generated_content = fit_bullets_in_content(generated_content, stdef.key, llm)
+            raw_output = generated_content
+            if fit_to_line:
+                draft = raw_output
+                with transaction.atomic():
+                    draft_revision = timezone.now()
+                    updated = SectionEntry.objects.filter(
+                        pk=entry.pk, updated_at=entry.updated_at
+                    ).update(
+                        content=draft,
+                        content_origin="ai",
+                        generation_status="done",
+                        fitting={"status": "fitting", "bullets": []},
+                        updated_at=draft_revision,
+                    )
+                    if not updated:
+                        try:
+                            entry.refresh_from_db()
+                        except SectionEntry.DoesNotExist:
+                            return Response(status=status.HTTP_404_NOT_FOUND)
+                        return Response(SectionEntrySerializer(entry).data)
+                    entry.updated_at = draft_revision
+                    resume.latex_cache_valid = False
+                    resume.save(update_fields=["latex_cache_valid"])
+                try:
+                    raw_output, fitting = fit_bullets_in_content(
+                        raw_output, stdef.key, llm, resume=resume, entry_id=entry.id,
+                        source_notes=entry.raw_input, targeted=True,
+                    )
+                except Exception:
+                    logger.exception("Resume line fitting failed")
+                    fitting = {
+                        "status": "partial",
+                        "bullets": [],
+                        "reason": "Line optimization encountered an issue; raw generated wording retained.",
+                    }
+            else:
+                fitting = {
+                    "status": "disabled",
+                    "bullets": [],
+                    "reason": "Line optimization skipped by request.",
+                }
 
-            entry.content = generated_content
-            entry.improvement_suggestion = response_data["improvement_suggestion"]
-            entry.improvement_example = response_data["example"]
-            entry.generation_status = "done"
-            entry.save(
-                update_fields=[
-                    "content",
-                    "improvement_suggestion",
-                    "improvement_example",
-                    "generation_status",
-                    "updated_at",
-                ]
-            )
+            if fit_to_line:
+                is_valid, is_empty, _ = validate_and_classify_llm_output(
+                    raw_output, gen_schema, stdef.key
+                )
+                if not is_valid or is_empty:
+                    raw_output = draft
+                    fitting = {"status": "partial", "bullets": [],
+                               "reason": "The fitted output was invalid; the initial draft was retained."}
 
-            resume.latex_cache_valid = False
-            resume.save(update_fields=["latex_cache_valid"])
+            with transaction.atomic():
+                # Rendering and model calls run outside the transaction. An
+                # older fit must not replace a newer edit or generation.
+                if fit_to_line and not Resume.objects.filter(
+                    pk=resume.pk,
+                    template_id=resume.template_id,
+                    visual_theme_id=resume.visual_theme_id,
+                    config_override=resume.config_override,
+                ).exists():
+                    raw_output = draft
+                    fitting = {
+                        "status": "partial",
+                        "bullets": [],
+                        "reason": "The layout changed while fitting. The draft was retained.",
+                    }
+                updated = SectionEntry.objects.filter(
+                    pk=entry.pk, updated_at=entry.updated_at
+                ).update(
+                    content=raw_output,
+                    improvement_suggestion=response_data["improvement_suggestion"],
+                    improvement_example=response_data["example"],
+                    content_origin="ai",
+                    fitting=fitting,
+                    generation_status="done",
+                    updated_at=timezone.now(),
+                )
+                try:
+                    entry.refresh_from_db()
+                except SectionEntry.DoesNotExist:
+                    return Response(status=status.HTTP_404_NOT_FOUND)
+                if updated:
+                    resume.latex_cache_valid = False
+                    resume.save(update_fields=["latex_cache_valid"])
 
             response = SectionEntrySerializer(entry).data
             response.update(
@@ -1003,21 +1160,26 @@ class GenerateEntryView(APIView):
                 ip_address=ip_address,
                 metadata={"error": str(exc)},
             )
-            entry.generation_status = "failed"
-            entry.save(update_fields=["generation_status"])
+            SectionEntry.objects.filter(pk=entry.pk, updated_at=entry.updated_at).update(
+                generation_status="failed",
+            )
             return Response(
                 {
                     "error": "llm_provider_error",
-                    "message": "The AI service could not complete this request. Please try again later.",
-                    "details": str(exc),
+                    "message": (
+                        "The AI model stopped before finishing its response. Your notes are saved. Retry, or try a different model if this keeps happening."
+                        if exc.code == "truncated_output"
+                        else "The AI service could not complete this request. Please try again later."
+                    ),
                 },
                 status=status.HTTP_502_BAD_GATEWAY,
             )
-        except Exception as exc:
-            entry.generation_status = "failed"
-            entry.save(update_fields=["generation_status"])
+        except Exception:
+            SectionEntry.objects.filter(pk=entry.pk, updated_at=entry.updated_at).update(
+                generation_status="failed",
+            )
             return Response(
-                {"error": "internal_error", "message": str(exc)},
+                {"error": "internal_error", "message": "An unexpected error occurred."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 

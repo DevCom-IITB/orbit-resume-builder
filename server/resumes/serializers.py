@@ -1,5 +1,8 @@
 from rest_framework import serializers
 
+from django.db import transaction
+
+from .services.profile_defaults import resume_profile_defaults
 from .models import (
     Resume,
     ResumeTemplate,
@@ -111,15 +114,10 @@ class SectionEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = SectionEntry
         fields = [
-            "id",
-            "order",
-            "raw_input",
-            "content",
-            "improvement_suggestion",
-            "improvement_example",
-            "generation_status",
+            "id", "order", "raw_input", "content", "improvement_suggestion",
+            "improvement_example", "generation_status", "content_origin", "fitting",
         ]
-        read_only_fields = ["id", "generation_status"]
+        read_only_fields = ["id", "generation_status", "content_origin", "fitting"]
 
 
 class SectionSerializer(serializers.ModelSerializer):
@@ -260,8 +258,11 @@ class ResumeCreateSerializer(serializers.Serializer):
         data["visual_theme"] = theme
         return data
 
+    @transaction.atomic
     def create(self, validated_data):
-        owner = self.context["request"].user
+        request = self.context["request"]
+        owner = request.user
+        defaults = resume_profile_defaults(request)
         template = validated_data["template"]
         visual_theme = validated_data["visual_theme"]
         parsed_data = validated_data.get("_parsed_data")
@@ -435,5 +436,3 @@ class ResumeTemplateSwitchSerializer(serializers.Serializer):
     template_key = serializers.CharField(max_length=64)
     theme_key = serializers.CharField(max_length=64, required=False, allow_null=True)
     dry_run = serializers.BooleanField(default=False)
-
-

@@ -8,6 +8,63 @@ export interface SectionEntry {
     generationStatus: GenerationStatus
     improvementSuggestion?: string
     improvementExample?: string
+    contentOrigin?: 'unknown' | 'ai' | 'manual'
+    fitting?: FittingReport
+}
+
+export interface BulletMeasurement {
+    width_pt: number
+    available_pt: number
+    ratio: number
+    lines: number
+}
+
+export interface BulletFit {
+    kind?: 'summary'
+    path: [number, string | null, number]
+    original: string
+    text: string
+    proposed_bullets?: string[]
+    measurements?: BulletMeasurement[]
+    short_by_pt?: number[]
+    action?: string
+    dropped?: string[]
+    added?: string[]
+    status: 'unchanged' | 'fitted' | 'unfitted'
+    attempts: number
+    measurement: BulletMeasurement | null
+    original_measurement: BulletMeasurement | null
+    reason: string
+    error?: FittingError | null
+}
+
+export interface FittingError {
+    code: string
+    stage: string
+    message: string
+    retryable: boolean
+}
+
+export interface FittingReport {
+    status: 'complete' | 'partial' | 'disabled' | 'fitting'
+    bullets: BulletFit[]
+    summaries?: BulletFit[]
+    reason?: string
+    error?: FittingError
+}
+
+export interface RefitProposal extends BulletFit {
+    id: string
+    entry_id: string
+    section_key: string
+}
+
+export interface RefitPreview {
+    token: string
+    proposals: RefitProposal[]
+    reports: (BulletFit & { entry_id: string; section_key: string })[]
+    excluded_entries: number
+    errors?: FittingError[]
 }
 
 export interface SectionType {
@@ -144,6 +201,7 @@ export interface Resume {
     }
     visualTheme: { key: string; displayName: string }
     pages: number
+    profileDefaults?: { header?: unknown; education?: unknown }
     configOverride: Record<string, unknown>
     isPinned: boolean
     sections: ResumeSection[]

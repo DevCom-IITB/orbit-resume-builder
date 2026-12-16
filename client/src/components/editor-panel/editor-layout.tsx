@@ -75,6 +75,7 @@ const EditorPanel = ({
     onRenderStatusChange = () => {},
 }: EditorPanelProps) => {
     const navigate = useNavigate()
+    const lastOpenedEntryBySection = useRef(new Map<string, string>())
     const [sections, setSections] = useState<LocalSection[]>(() =>
         resume.sections.map(toLocalSection)
     )
@@ -111,10 +112,40 @@ const EditorPanel = ({
 
     const handleSectionCollapse = (sectionId: string) => {
         setSections((prev) =>
-            prev.map((s) =>
-                s.id === sectionId ? { ...s, isCollapsed: !s.isCollapsed } : s
-            )
+            prev.map((section) => {
+                if (section.id !== sectionId) return section
+                if (!section.isCollapsed) {
+                    return { ...section, isCollapsed: true }
+                }
+
+                const rememberedEntryId =
+                    lastOpenedEntryBySection.current.get(sectionId)
+                const preferredEntry =
+                    section.entries.find(
+                        (entry) => entry.id === rememberedEntryId
+                    ) ?? section.entries[0]
+
+                if (preferredEntry) {
+                    lastOpenedEntryBySection.current.set(
+                        sectionId,
+                        preferredEntry.id
+                    )
+                }
+
+                return {
+                    ...section,
+                    isCollapsed: false,
+                    entries: section.entries.map((entry) => ({
+                        ...entry,
+                        isCollapsed: entry.id !== preferredEntry?.id,
+                    })),
+                }
+            })
         )
+    }
+
+    const handleEntryExpanded = (sectionId: string, entryId: string) => {
+        lastOpenedEntryBySection.current.set(sectionId, entryId)
     }
 
     const collapseAll = () => {
@@ -382,6 +413,7 @@ const EditorPanel = ({
                                     section.sectionType.key
                                 )}
                                 onSectionCollapse={handleSectionCollapse}
+                                onEntryExpanded={handleEntryExpanded}
                                 onEntriesChanged={handleEntriesChanged}
                                 onEntryUpdated={handleEntryUpdated}
                                 onRenderRequest={onRenderRequest}

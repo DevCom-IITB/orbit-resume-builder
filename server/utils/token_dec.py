@@ -114,6 +114,9 @@ def token_required(view_func):
             user.save(update_fields=changed)
 
         request.user = user
+        request.reach_student_profile = (
+            data.get("profile") if data.get("role") == "student" else None
+        )
         return view_func(*bound_args, **kwargs)
 
     return _wrapped

@@ -111,6 +111,10 @@ class SectionEntry(models.Model):
     content = models.JSONField(null=True, blank=True)
     improvement_suggestion = models.TextField(blank=True, default="")
     improvement_example = models.TextField(blank=True, default="")
+    content_origin = models.CharField(max_length=8, default="unknown", choices=[
+        ("unknown", "Unknown"), ("ai", "AI"), ("manual", "Manual"),
+    ])
+    fitting = models.JSONField(default=dict, blank=True)
     last_sent_prompt = models.TextField(blank=True, default="")
     generation_status = models.CharField(
         max_length=16,

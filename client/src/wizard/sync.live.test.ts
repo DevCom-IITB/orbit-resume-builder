@@ -5,7 +5,7 @@ import { APIInstance, getResume, renderResume } from '../lib/api'
 import { emptyData, uid } from './model'
 import { ensureResume, newSyncState, syncPart, type SyncPart } from './sync'
 
-const live = process.env.ORBIT_LIVE ? describe : describe.skip
+const live = import.meta.env.ORBIT_LIVE ? describe : describe.skip
 
 live('wizard sync (live server)', () => {
     it('builds a resume from wizard cards and renders a PDF', async () => {
