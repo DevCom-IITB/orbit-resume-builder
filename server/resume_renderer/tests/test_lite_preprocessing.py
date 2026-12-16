@@ -36,7 +36,7 @@ def setup(settings, monkeypatch):
     client = Mock(provider="gemini", model="lite-test")
     client.generate_json.return_value = evidence()
     constructor = Mock(return_value=client)
-    monkeypatch.setattr(lite, "GeminiLLMClient", constructor)
+    monkeypatch.setattr(lite, "LLMClient", constructor)
     return client, constructor, cache
 
 

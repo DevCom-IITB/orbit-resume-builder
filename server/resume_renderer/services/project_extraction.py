@@ -2,7 +2,7 @@ import logging
 from typing import Dict, Any
 from jsonschema import validate, ValidationError
 
-from .llm_client import GeminiLLMClient
+from .llm_client import LLMClient
 from .github_services import get_authenticated_repos, get_readme
 
 logger = logging.getLogger(__name__)
@@ -32,8 +32,8 @@ class ProjectExtractionError(Exception):
     pass
 
 class ProjectExtractionService:
-    def __init__(self, llm_client: GeminiLLMClient = None):
-        self.llm = llm_client or GeminiLLMClient()
+    def __init__(self, llm_client=None):
+        self.llm = llm_client or LLMClient()
         # Removed self.github_token since github_services.py handles it via Django settings
 
     # ---------- Public API ----------

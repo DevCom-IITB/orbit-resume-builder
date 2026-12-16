@@ -27,7 +27,6 @@ const educationFields: FieldDefinition[] = [
     { key: 'institute', label: 'Institute or school', required: true },
     { key: 'year', label: 'Year of completion' },
     { key: 'cpi', label: 'CPI or score' },
-    { key: 'note', label: 'Note (optional)' },
 ]
 
 const examinations = ['Graduation', 'Intermediate', 'Matriculation', 'Other']

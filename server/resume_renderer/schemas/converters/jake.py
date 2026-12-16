@@ -180,8 +180,7 @@ def convert_education(education: list, config=None) -> str:
         line1 = f"{inst}, {univ}" if (inst and univ and inst != univ) else (inst or univ)
         cpi = str(edu.get("cpi") or "").strip()
         score = _t(f"CPI/Score: {cpi}") if cpi else ""
-        note = str(edu.get("note") or "").strip()
-        return _subheading(line1, year, exam, score, _item_list([note] if note else []))
+        return _subheading(line1, year, exam, score, "")
 
     return _entries("Education", education, "education", build)
 

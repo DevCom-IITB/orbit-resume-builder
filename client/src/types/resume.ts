@@ -44,7 +44,7 @@ export interface FittingError {
 }
 
 export interface FittingReport {
-    status: 'complete' | 'partial' | 'disabled'
+    status: 'complete' | 'partial' | 'disabled' | 'fitting'
     bullets: BulletFit[]
     summaries?: BulletFit[]
     reason?: string

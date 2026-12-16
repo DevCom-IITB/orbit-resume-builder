@@ -15,7 +15,6 @@ from resumes.models import (
     SectionTypeDefinition,
 )
 from resumes.services import refit
-from resume_renderer.services.prompts import get_candidate_schema
 from resume_renderer.services.llm_rate_limiter import LLMRateLimiter
 
 pytestmark = pytest.mark.django_db
@@ -92,11 +91,7 @@ def test_generation_toggle_is_request_scoped(sample, monkeypatch, toggle):
     )
     assert response.status_code == 200
     assert fitter.call_count == (0 if toggle is False else 1)
-    expected_schema = (
-        get_candidate_schema(entry.section.section_type.json_schema)
-        if (toggle is not False)
-        else entry.section.section_type.json_schema
-    )
+    expected_schema = entry.section.section_type.json_schema
     assert (
         llm.generate_json.call_args.kwargs["response_schema"]
         == expected_schema
@@ -129,7 +124,7 @@ def test_generation_lite_preprocessing_uses_one_cached_call_and_original_schema(
         "unassigned_source_ids": [],
         "ambiguities": [],
     }
-    monkeypatch.setattr(lite_preprocessing, "GeminiLLMClient", Mock(return_value=lite))
+    monkeypatch.setattr(lite_preprocessing, "LLMClient", Mock(return_value=lite))
     main = Mock()
     main.generate_json.return_value = entry.content
     monkeypatch.setattr("resumes.views.LLMClient", lambda: main)
@@ -144,11 +139,7 @@ def test_generation_lite_preprocessing_uses_one_cached_call_and_original_schema(
     assert lite.generate_json.call_count == 1
     assert main.generate_json.call_count == 2
     assert fitter.call_count == (2 if toggle else 0)
-    expected_schema = (
-        get_candidate_schema(entry.section.section_type.json_schema)
-        if toggle
-        else entry.section.section_type.json_schema
-    )
+    expected_schema = entry.section.section_type.json_schema
     assert (
         main.generate_json.call_args.kwargs["response_schema"]
         == expected_schema
@@ -527,3 +518,69 @@ def test_refit_split_is_reviewed_and_applied_at_original_indexes(
     assert applied.status_code == 200
     entry.refresh_from_db()
     assert entry.content[0]["bullets"] == expected
+
+
+def test_slow_fit_does_not_overwrite_newer_manual_edit(sample, monkeypatch):
+    client, _, _, _, entry = sample
+    draft = copy.deepcopy(entry.content)
+    manual = copy.deepcopy(draft)
+    manual[0]["bullets"] = ["Newer manual wording"]
+    llm = Mock()
+    llm.generate_json.return_value = draft
+    monkeypatch.setattr("resumes.views.LLMClient", lambda: llm)
+    monkeypatch.setattr("resumes.views.SectionKey", [])
+
+    def fit(*args, **kwargs):
+        current = type(entry).objects.get(pk=entry.pk)
+        current.content = manual
+        current.content_origin = "manual"
+        current.fitting = {}
+        current.save()
+        return draft, {"status": "complete", "bullets": []}
+
+    monkeypatch.setattr("resumes.views.fit_bullets_in_content", fit)
+    response = client.post(url(sample, "generate/"), {"fit_to_line": True}, format="json")
+    assert response.status_code == 200
+    assert response.data["content"] == manual
+    assert response.data["content_origin"] == "manual"
+    entry.refresh_from_db()
+    assert entry.content == manual
+
+
+def test_fit_for_old_layout_keeps_draft(sample, monkeypatch):
+    client, _, resume, _, entry = sample
+    draft = copy.deepcopy(entry.content)
+    fitted = copy.deepcopy(draft)
+    fitted[0]["bullets"] = ["Wording measured for the previous layout"]
+    llm = Mock()
+    llm.generate_json.return_value = draft
+    monkeypatch.setattr("resumes.views.LLMClient", lambda: llm)
+    monkeypatch.setattr("resumes.views.SectionKey", [])
+
+    def fit(*args, **kwargs):
+        resume.config_override = {"font_family": "times"}
+        resume.save(update_fields=["config_override"])
+        return fitted, {"status": "complete", "bullets": []}
+
+    monkeypatch.setattr("resumes.views.fit_bullets_in_content", fit)
+    response = client.post(url(sample, "generate/"), {"fit_to_line": True}, format="json")
+    assert response.status_code == 200
+    assert response.data["content"] == draft
+    assert response.data["fitting"]["status"] == "partial"
+
+
+def test_autosave_of_same_notes_does_not_cancel_generation(sample, monkeypatch):
+    client, _, _, _, entry = sample
+    llm = Mock()
+
+    def generate(*args, **kwargs):
+        response = client.patch(url(sample, ""), {"raw_input": entry.raw_input}, format="json")
+        assert response.data["generation_status"] == "generating"
+        return entry.content
+
+    llm.generate_json.side_effect = generate
+    monkeypatch.setattr("resumes.views.LLMClient", lambda: llm)
+    monkeypatch.setattr("resumes.views.SectionKey", [])
+    response = client.post(url(sample, "generate/"), {"fit_to_line": False}, format="json")
+    assert response.status_code == 200
+    assert response.data["generation_status"] == "done"

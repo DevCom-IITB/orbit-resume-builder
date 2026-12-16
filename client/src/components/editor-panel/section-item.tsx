@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import GeneratedTextArea from './generated-textarea'
 import ItemTextArea from './item-textarea'
 import ProfileEntryFields from './ProfileEntryFields'
@@ -7,6 +7,7 @@ import type { LocalEntry } from '../../types/editor-panel/local-state'
 import {
     generateEntry as apiGenerateEntry,
     updateEntry,
+    getEntry,
     type LLMGenerationErrorPayload,
 } from '../../lib/api'
 import { GenerationFeedbackModal } from './GenerationFeedbackModal'
@@ -45,6 +46,7 @@ const SectionItem = ({
     onRenderRequest,
 }: SectionItemProps) => {
     const [isGenerating, setIsGenerating] = useState(false)
+    const [isFitting, setIsFitting] = useState(false)
     const [generateError, setGenerateError] = useState(false)
     const [feedback, setFeedback] = useState<LLMGenerationErrorPayload | null>(
         null
@@ -76,17 +78,45 @@ const SectionItem = ({
         lastAttempt.current = { text: textVal, fitToLine }
         setIsGenerating(true)
         setGenerateError(false)
+        let settled = false
+        let pollTimer: ReturnType<typeof setTimeout> | undefined
+        const pollForDraft = async () => {
+            if (settled) return
+            try {
+                const draft = await getEntry(resumeId, sectionId, entry.id)
+                if (settled) return
+                if (draft?.fitting?.status === 'fitting') {
+                    setIsFitting(true)
+                    onEntryUpdated(draft)
+                    onRenderRequest()
+                    return
+                }
+            } catch {
+                // The generation request reports any failure to the editor.
+            }
+            if (!settled) pollTimer = setTimeout(pollForDraft, 2500)
+        }
         try {
             // Flush current rawInput to server before generating
             await updateEntry(resumeId, sectionId, entry.id, {
                 rawInput: textVal,
             })
+            if (fitToLine) pollTimer = setTimeout(pollForDraft, 2500)
             const updated = await apiGenerateEntry(
                 resumeId,
                 sectionId,
                 entry.id,
                 fitToLine
             )
+            if (updated.generationStatus !== 'done' || updated.content == null) {
+                setGenerateError(true)
+                setFeedback({
+                    status: 409,
+                    error: 'generation_incomplete',
+                    message: 'Generation ended before saving any content. Your notes are saved. Try again.',
+                })
+                return
+            }
             setLastGeneratedInput(textVal)
             setFeedback(null)
             onEntryUpdated(updated)
@@ -136,9 +166,23 @@ const SectionItem = ({
                 })
             }
         } finally {
+            settled = true
+            clearTimeout(pollTimer)
+            setIsFitting(false)
             setIsGenerating(false)
         }
     }
+
+    const fitting = entry.fitting
+    useEffect(() => {
+        if (fitting?.status === 'partial') {
+            console.warn('[Orbit] Line fitting kept the best available wording', {
+                entryId: entry.id,
+                reason: fitting.reason,
+                code: fitting.error?.code,
+            })
+        }
+    }, [entry.id, fitting])
 
     const saveContent = async (content: unknown) => {
         const updated = await updateEntry(resumeId, sectionId, entry.id, {
@@ -163,7 +207,9 @@ const SectionItem = ({
           ? 'error'
           : 'success'
     const generateButtonLabel = isGenerating
-        ? 'Generating...'
+        ? isFitting
+            ? 'Fitting lines…'
+            : 'Generating...'
         : generateError
           ? 'Retry'
           : 'Generate'
@@ -284,40 +330,6 @@ const SectionItem = ({
                             {generateError && (
                                 <div className="error-message">
                                     Generation failed. Please try again.
-                                </div>
-                            )}
-                            {entry.fitting?.status === 'partial' && (
-                                <div role="status" className="fitting-warning">
-                                    Some lines could not fit when last checked.
-                                    Best available wording retained.
-                                    {entry.fitting.reason && (
-                                        <p>{entry.fitting.reason}</p>
-                                    )}
-                                    {entry.fitting.error && (
-                                        <p>{entry.fitting.error.message}</p>
-                                    )}
-                                    {entry.fitting.bullets
-                                        .filter((b) => b.status === 'unfitted')
-                                        .map((b, i) => (
-                                            <p key={i}>
-                                                {b.text}:{' '}
-                                                {b.measurement
-                                                    ? `${Math.round(b.measurement.ratio * 100)}% width, ${b.measurement.lines} line(s). `
-                                                    : ''}
-                                                {b.reason}
-                                            </p>
-                                        ))}
-                                    {entry.fitting.summaries
-                                        ?.filter((s) => s.status === 'unfitted')
-                                        .map((s, i) => (
-                                            <p key={`summary-${i}`}>
-                                                Project summary: {s.text}.{' '}
-                                                {s.measurement
-                                                    ? `${Math.round(s.measurement.ratio * 100)}% width, ${s.measurement.lines} line(s). `
-                                                    : ''}
-                                                {s.reason}
-                                            </p>
-                                        ))}
                                 </div>
                             )}
                         </div>

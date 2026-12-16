@@ -1173,3 +1173,173 @@ def test_protected_core_phrase_does_not_freeze_its_verb_and_word_order(monkeypat
     assert out[0]["bullets"] == [revised]
     assert report["bullets"][0]["metadata_notes"]
     assert llm.generate_json.call_count == 1
+
+
+@pytest.mark.parametrize("outcome", ["improvement", "wrap", "invented_metric", "provider_error"])
+def test_generated_entry_refit_compares_rendered_bullet_lists(monkeypatch, outcome):
+    draft = data(
+        "Organized workshops for 120 students",
+        "Managed registration",
+        "Found a backup room when the lab closed and kept the original start time",
+    )
+    proposed = [
+        "Organized workshops and managed registration for 120 students",
+        "Moved the workshop to a backup room and kept the original start time",
+    ]
+    if outcome == "invented_metric":
+        proposed[0] = proposed[0].replace("120", "240")
+
+    def measure(_resume, entries):
+        content = entries["e"][1]
+        widths = (
+            [(0.70, 1), (0.35, 1), (1.12, 2)]
+            if content == draft
+            else [(0.94, 1), (0.94, 1)]
+        )
+        if outcome == "wrap" and content != draft:
+            widths = [(1.3, 2), (1.3, 2)]
+        return {
+            ("e", 0, "bullets", i): {
+                **measurement(width, lines),
+                "line_measurement": "rendered_pdf",
+                "fit_line_fill_ratios": [width] if lines == 1 else [0.95, width - 0.95],
+            }
+            for i, (width, lines) in enumerate(widths)
+        }
+
+    monkeypatch.setattr(fitter, "measure_entries", measure)
+    llm = Mock()
+    llm.generate_json.return_value = {"bullets": proposed}
+    if outcome == "provider_error":
+        llm.generate_json.side_effect = RuntimeError("Provider unavailable")
+    result, report = fitter.fit_bullets_in_content(
+        draft, "positions_of_responsibility", llm, resume=None,
+        entry_id="e", source_notes="Coordinated workshops for 120 students",
+    )
+    llm.generate_json.assert_called_once()
+    if outcome == "improvement":
+        assert result[0]["bullets"] == proposed
+        assert report["status"] == "complete"
+    else:
+        assert result == draft
+        assert report["status"] == "partial"
+
+
+def test_generated_entry_measures_local_join_when_model_echoes_draft(monkeypatch):
+    bullets = ["Built a dashboard", "Tested three routes"]
+    joined = "; ".join(bullets)
+
+    def measure(_resume, entries):
+        texts = entries["e"][1][0]["bullets"]
+        return {
+            ("e", 0, "bullets", i): {
+                **measurement(0.95 if text == joined else 0.47),
+                "line_measurement": "rendered_pdf",
+                "fit_line_fill_ratios": [0.95 if text == joined else 0.47],
+            }
+            for i, text in enumerate(texts)
+        }
+
+    monkeypatch.setattr(fitter, "measure_entries", measure)
+    llm = Mock()
+    llm.generate_json.return_value = {"bullets": bullets}
+    result, report = fitter.fit_bullets_in_content(
+        data(*bullets), "key_projects", llm, resume=None, entry_id="e",
+        source_notes="Built a dashboard and tested three routes",
+    )
+    assert result[0]["bullets"] == [joined]
+    assert report["status"] == "complete"
+
+
+def test_targeted_refit_uses_verified_options_and_preserves_passing_bullets(monkeypatch):
+    passing = "Built and tested the reporting dashboard across three rollout environments"
+    original = "Reduced median response from 850 ms to 310 ms"
+    edited = "Reduced median response time from 850 ms to 310 ms in staging by adding Redis caching"
+    wrong_metric = edited.replace("310", "210")
+    content = data(passing, original)
+    widths = {passing: 0.94, original: 0.48, edited: 0.95}
+
+    def measure(_resume, entries):
+        return {
+            ("e", 0, "bullets", i): {
+                **measurement(widths[bullet]),
+                "line_measurement": "rendered_pdf",
+                "fit_line_fill_ratios": [widths[bullet]],
+            }
+            for i, bullet in enumerate(entries["e"][1][0]["bullets"])
+        }
+
+    monkeypatch.setattr(fitter, "measure_entries", measure)
+    llm = Mock()
+    llm.generate_json.return_value = {
+        "options": [wrong_metric, edited],
+        "additional_source_fact": "adding Redis caching",
+    }
+    result, report = fitter.fit_bullets_in_content(
+        content, "professional_experience", llm, resume=None, entry_id="e",
+        source_notes=f"{passing}. {edited}.", targeted=True,
+    )
+    assert result[0]["bullets"] == [passing, edited]
+    assert report["status"] == "complete"
+    llm.generate_json.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "original,candidate",
+    [
+        ("Cut staging median latency from 850 ms to 310 ms", "Cut staging latency from 850 ms to 310 ms"),
+        ("Secured a room without delaying the start", "Secured a room and notified attendees"),
+    ],
+)
+def test_targeted_repair_rejects_dropped_qualifiers(original, candidate):
+    llm = Mock()
+    llm.generate_json.return_value = {"options": [candidate]}
+    measured = {
+        **measurement(1.2, 2),
+        "line_measurement": "rendered_pdf",
+        "fit_line_fill_ratios": [0.99, 0.21],
+    }
+    assert fitter._targeted_entry_repairs(llm, [original], [measured], original, 0.9, 1) == {0: []}
+
+
+def test_near_fit_wording_is_measured_before_requesting_model(monkeypatch):
+    original = "Built a dashboard showing live library seat availability"
+    adjusted = original.replace("Built", "Developed")
+    width = {original: 0.89, adjusted: 0.94}
+
+    def measure(_resume, entries):
+        bullet = entries["e"][1][0]["bullets"][0]
+        return {
+            ("e", 0, "bullets", 0): {
+                **measurement(width[bullet]),
+                "line_measurement": "rendered_pdf",
+                "fit_line_fill_ratios": [width[bullet]],
+            }
+        }
+
+    monkeypatch.setattr(fitter, "measure_entries", measure)
+    llm = Mock()
+    result, report = fitter.fit_bullets_in_content(
+        data(original), "key_projects", llm, resume=None, entry_id="e",
+        source_notes=original, targeted=True,
+    )
+    assert result[0]["bullets"] == [adjusted]
+    assert report["status"] == "complete"
+    llm.generate_json.assert_not_called()
+
+
+def test_fitting_metadata_is_only_allowed_when_source_supports_it():
+    candidate = "Added filters for width and power outlet availability"
+    assert fitter._introduces_unsupported_padding(candidate, "Filtered for power outlet availability")
+    assert not fitter._introduces_unsupported_padding(candidate, "Added filters for width and power outlet availability")
+
+
+def test_regrouping_detects_dropped_contribution():
+    original = [
+        "Released a Document screen-reader update",
+        "Verified 24 accessibility cases with NVDA and VoiceOver",
+    ]
+    shortcut = ["Verified 24 accessibility cases with NVDA and VoiceOver"]
+    combined = ["Released a Document screen-reader update and verified 24 accessibility cases with NVDA and VoiceOver"]
+    assert not fitter._retains_regrouped_contributions(original, shortcut)
+    assert fitter._retains_regrouped_contributions(original, combined)

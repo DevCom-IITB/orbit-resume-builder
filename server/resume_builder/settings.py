@@ -9,7 +9,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = Env()
 env.read_env(BASE_DIR / ".env")
 
-BULLET_FIT_MIN_RATIO = env.float("BULLET_FIT_MIN_RATIO", default=0.88)
+BULLET_FIT_MIN_RATIO = env.float("BULLET_FIT_MIN_RATIO", default=0.90)
 BULLET_FIT_MAX_RATIO = env.float("BULLET_FIT_MAX_RATIO", default=1.0)
 BULLET_FIT_MODEL_BATCH_SIZE = env.int("BULLET_FIT_MODEL_BATCH_SIZE", default=3)
 BULLET_FIT_MAX_BULLETS_PER_ITEM = env.int("BULLET_FIT_MAX_BULLETS_PER_ITEM", default=0)

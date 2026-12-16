@@ -178,9 +178,6 @@ def convert_education(education: list, config=None) -> str:
         cpi = str(edu.get("cpi") or "").strip()
         if cpi:
             raw_bullets.append(f"CPI/Score: {cpi}")
-        note = str(edu.get("note") or "").strip()
-        if note:
-            raw_bullets.append(note)
         entries.append(_entry(exam, inst, univ, year, _items(raw_bullets)))
     return _wrap("Education", "cventries", entries) if entries else ""
 

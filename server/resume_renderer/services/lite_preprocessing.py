@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from .input_preprocessing import NARRATIVE_SECTIONS, preprocess_input
-from .llm_client import GeminiLLMClient, LLMClientError
+from .llm_client import LLMClient, LLMClientError
 from .line_fitter import _number_inventory, _numeric_words
 
 logger = logging.getLogger(__name__)
@@ -252,7 +252,7 @@ def organize_input(raw, section_type, *, cache_scope):
     try:
         local = preprocess_input(raw)
         stage = "client_configuration"
-        client = GeminiLLMClient(purpose="preprocessing")
+        client = LLMClient(purpose="preprocessing")
         digest = hashlib.sha256(
             json.dumps(
                 [

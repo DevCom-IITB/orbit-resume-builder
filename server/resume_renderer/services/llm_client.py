@@ -1,5 +1,7 @@
 import json
 import os
+
+import requests
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -24,9 +26,7 @@ class GeminiLLMClient:
         lite_model = os.getenv("ASSIST_MODEL", "").strip()
         if purpose == "preprocessing" and not lite_model:
             raise LLMClientError("Set ASSIST_MODEL for Lite preprocessing.")
-        self.provider = os.getenv("RESUME_LLM_PROVIDER", "gemini").strip().lower()
-        if self.provider != "gemini":
-            raise LLMClientError("RESUME_LLM_PROVIDER must be 'gemini'.")
+        self.provider = "gemini"
         self.api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
         self.model = os.getenv("GOOGLE_MODEL") or os.getenv(
             "GEMINI_MODEL", "gemini-4-hydrogen"
@@ -154,5 +154,134 @@ class GeminiLLMClient:
 
         return text
 
-# Backward-compatibility alias for codebase views and tests
-LLMClient = GeminiLLMClient
+
+CHAT_PROVIDERS = {
+    "groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ", "openai/gpt-oss-20b"),
+    "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER", "openrouter/free"),
+    "sarvam": ("https://api.sarvam.ai/v2/chat/completions", "SARVAM", "sarvam-105b"),
+}
+
+
+class ChatCompletionLLMClient:
+    """Adapter for providers using OpenAI-compatible Chat Completions."""
+
+    def __init__(self, provider, *, purpose):
+        self.provider = provider
+        self.endpoint, prefix, default_model = CHAT_PROVIDERS[provider]
+        self.model = (
+            os.getenv("ASSIST_MODEL", "").strip()
+            if purpose == "preprocessing"
+            else os.getenv(f"{prefix}_MODEL", "").strip() or default_model
+        )
+        if not self.model:
+            raise LLMClientError("Set ASSIST_MODEL for Lite preprocessing.")
+        key = os.getenv(f"{prefix}_API_KEY", "").strip()
+        if not key:
+            raise LLMClientError(f"Set {prefix}_API_KEY in the Orbit server environment.")
+        self.headers = {"Authorization": f"Bearer {key}"}
+
+    def _complete(self, prompt, response_format=None):
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2,
+        }
+        if self.provider == "openrouter":
+            payload["max_tokens"] = 4096
+            if response_format:
+                payload["reasoning"] = {"effort": "low"}
+        if response_format:
+            payload["response_format"] = response_format
+            if self.provider == "openrouter":
+                payload["provider"] = {"require_parameters": True}
+
+        try:
+            response = requests.post(
+                self.endpoint, headers=self.headers, json=payload, timeout=(5, 60)
+            )
+            response.raise_for_status()
+            choice = response.json()["choices"][0]
+            if (
+                self.provider == "openrouter"
+                and response_format
+                and choice.get("finish_reason") == "length"
+            ):
+                # A routed model can spend the first budget before yielding JSON.
+                payload["max_tokens"] = 8192
+                response = requests.post(
+                    self.endpoint, headers=self.headers, json=payload, timeout=(5, 60)
+                )
+                response.raise_for_status()
+                choice = response.json()["choices"][0]
+            content = choice["message"]["content"]
+        except requests.HTTPError as exc:
+            code = exc.response.status_code
+            raise LLMClientError(
+                f"{self.provider} model {self.model} returned HTTP {code}.", code=code
+            ) from exc
+        except requests.RequestException as exc:
+            raise LLMClientError(f"{self.provider} request failed.") from exc
+        except (KeyError, IndexError, ValueError, TypeError) as exc:
+            raise LLMClientError(f"{self.provider} returned an invalid response.") from exc
+
+        if choice.get("finish_reason") == "length":
+            raise LLMClientError(f"{self.provider} truncated the response.", code="truncated_output")
+        if not isinstance(content, str) or not content.strip():
+            raise LLMClientError(f"{self.provider} returned an empty response.")
+        return content.strip()
+
+    def generate_text(self, prompt):
+        return self._complete(prompt)
+
+    def generate_json(self, prompt, response_schema=None):
+        if response_schema is None:
+            text = self._complete(
+                prompt + '\nReturn a JSON object with the requested value under "result".',
+                {"type": "json_object"},
+            )
+            wrapped = True
+        else:
+            # Providers may require an object at the root. Unwrap before Orbit
+            # validates the result against its original section schema.
+            wrapped = response_schema.get("type") != "object"
+            schema = response_schema
+            if wrapped:
+                schema = {
+                    "type": "object",
+                    "properties": {"result": response_schema},
+                    "required": ["result"],
+                    "additionalProperties": False,
+                }
+                prompt += "\nPlace the requested JSON value in the result field."
+            text = self._complete(
+                prompt,
+                {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "orbit_response",
+                        "schema": schema,
+                        # Orbit schemas allow optional fields.
+                        "strict": False,
+                    },
+                },
+            )
+
+        try:
+            result = json.loads(GeminiLLMClient._clean_json_text(text))
+            return result["result"] if wrapped else result
+        except (ValueError, KeyError, TypeError) as exc:
+            raise LLMClientError(
+                f"{self.provider} returned invalid structured JSON.", code="invalid_json"
+            ) from exc
+
+
+def LLMClient(*, purpose="generation"):
+    """Choose the backend for resume generation and optional preprocessing."""
+    if purpose not in {"generation", "preprocessing"}:
+        raise ValueError("Unknown resume LLM purpose")
+    provider = os.getenv("RESUME_LLM_PROVIDER", "gemini").strip().lower()
+    if provider == "gemini":
+        return GeminiLLMClient(purpose=purpose)
+    if provider in CHAT_PROVIDERS:
+        return ChatCompletionLLMClient(provider, purpose=purpose)
+    raise LLMClientError("RESUME_LLM_PROVIDER must be gemini, groq, openrouter, or sarvam.")

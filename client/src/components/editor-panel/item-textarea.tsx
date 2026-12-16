@@ -47,6 +47,8 @@ const ItemTextArea = ({
     useEffect(() => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current)
 
+        if (textVal === desc || generateStatus === 'loading') return
+
         timeoutRef.current = setTimeout(() => {
             updateDesc(textVal)
         }, 2000)
@@ -54,7 +56,7 @@ const ItemTextArea = ({
         return () => {
             if (timeoutRef.current) clearTimeout(timeoutRef.current)
         }
-    }, [textVal, updateDesc])
+    }, [desc, generateStatus, textVal, updateDesc])
 
     useEffect(() => {
         setTextVal(desc)
@@ -125,10 +127,12 @@ const ItemTextArea = ({
                         }`}
                         disabled={
                             generateStatus === 'loading' ||
+                            normalizeText(textVal) === '' ||
                             (!hasMeaningfulChanges &&
                                 generateButtonLabel === 'Generate')
                         }
                         onClick={() => {
+                            if (timeoutRef.current) clearTimeout(timeoutRef.current)
                             const cleanedText = textVal.replace(
                                 /\n\s*\n+/g,
                                 '\n\n'

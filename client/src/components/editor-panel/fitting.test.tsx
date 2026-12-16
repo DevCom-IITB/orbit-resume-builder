@@ -87,7 +87,7 @@ describe('generation fitting preference', () => {
         }
     )
 
-    it('shows fitting failure as a warning alongside valid content', () => {
+    it('keeps valid content accessible after partial fitting', () => {
         sectionItem({
             ...entry,
             content: [{ bullets: ['Python'] }],
@@ -97,12 +97,7 @@ describe('generation fitting preference', () => {
                 reason: 'Measurement unavailable',
             },
         })
-        expect(screen.getByRole('status')).toHaveTextContent(
-            'Best available wording retained'
-        )
-        expect(screen.getByRole('status')).toHaveTextContent(
-            'Measurement unavailable'
-        )
+        expect(screen.queryByRole('status')).not.toBeInTheDocument()
         expect(
             screen.getByRole('button', { name: 'Edit With JSON' })
         ).toBeInTheDocument()

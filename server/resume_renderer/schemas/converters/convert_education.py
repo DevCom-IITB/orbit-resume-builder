@@ -1,7 +1,7 @@
 """
 Converts education JSON into IITB-format LaTeX tabular.
 
-New schema fields: examination, university, institute, year, cpi, note (optional)
+New schema fields: examination, university, institute, year, cpi
 """
 
 import re
@@ -41,7 +41,6 @@ def convert_education(education: list) -> str:
         return ""
 
     rows = []
-    note_text = ""
     for edu in education:
         try:
             examination = MARKDOWN_PARSER.parse(sanitize_text(examination_label(edu)))
@@ -49,9 +48,6 @@ def convert_education(education: list) -> str:
             institute = MARKDOWN_PARSER.parse(sanitize_text(edu.get("institute", "")))
             year = MARKDOWN_PARSER.parse(sanitize_text(edu.get("year", "")))
             cpi = MARKDOWN_PARSER.parse(sanitize_text(edu.get("cpi", "")))
-            note = edu.get("note", "")
-            if note:
-                note_text = MARKDOWN_PARSER.parse(sanitize_text(note))
             rows.append(rf"    {examination} & {university} & {institute} & {year} & {cpi} \\")
         except KeyError as e:
             raise ValueError(f"Missing key in education entry: {e}")
@@ -68,11 +64,5 @@ def convert_education(education: list) -> str:
     parts.append("\n".join(rows))
     parts.append(r"""    \bottomrule
 \end{tabularx}""")
-
-    if note_text:
-        parts.append(rf"""
-\vspace{{10pt}}
-\noindent {note_text} \\
-\vspace{{-18pt}}""")
 
     return "\n".join(parts)

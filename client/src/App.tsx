@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import EditorPanel from './components/editor-panel/editor-layout'
@@ -88,15 +88,23 @@ function App() {
         setResume(updatedResume)
     }
 
+    const latestRender = useRef(0)
+
     const handleRenderRequest = async () => {
         if (!resumeId) return
+        const requestId = ++latestRender.current
         setRenderStatus('loading')
         try {
             const result = await renderResume(resumeId)
+            if (requestId !== latestRender.current) {
+                URL.revokeObjectURL(result.pdfUrl)
+                return
+            }
             setPdfUrl(result.pdfUrl)
             setLatexCode(result.latexCode)
             setRenderStatus('success')
         } catch (err) {
+            if (requestId !== latestRender.current) return
             console.error('[App] Render failed:', err)
             setRenderStatus('error')
         }

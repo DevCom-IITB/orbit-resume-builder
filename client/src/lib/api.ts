@@ -407,6 +407,18 @@ export async function addEntry(
     return mapEntry(res.data)
 }
 
+export async function getEntry(
+    resumeId: string,
+    sectionId: string,
+    entryId: string
+): Promise<SectionEntry> {
+    const response = await APIInstance.get(
+        `/api/resumes/${resumeId}/sections/${sectionId}/entries/${entryId}/`,
+        { timeout: 5000 }
+    )
+    return mapEntry(response.data)
+}
+
 export async function updateEntry(
     resumeId: string,
     sectionId: string,
