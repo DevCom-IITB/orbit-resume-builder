@@ -185,6 +185,7 @@ class ChatCompletionLLMClient:
         if not key:
             raise LLMClientError(f"Set {prefix}_API_KEY in the Orbit server environment.")
         self.headers = {"Authorization": f"Bearer {key}"}
+        self.timeout = (5, float(os.getenv("LLM_TIMEOUT_SECONDS", "45" if provider == "hyde" else "60")))
 
     def _complete(self, prompt, response_format=None):
         payload = {
@@ -209,7 +210,7 @@ class ChatCompletionLLMClient:
 
         try:
             response = requests.post(
-                self.endpoint, headers=self.headers, json=payload, timeout=(5, 60)
+                self.endpoint, headers=self.headers, json=payload, timeout=self.timeout
             )
             response.raise_for_status()
             choice = response.json()["choices"][0]
@@ -221,7 +222,7 @@ class ChatCompletionLLMClient:
                 # A routed model can spend the first budget before yielding JSON.
                 payload["max_tokens"] = 8192
                 response = requests.post(
-                    self.endpoint, headers=self.headers, json=payload, timeout=(5, 60)
+                    self.endpoint, headers=self.headers, json=payload, timeout=self.timeout
                 )
                 response.raise_for_status()
                 choice = response.json()["choices"][0]

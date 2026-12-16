@@ -31,6 +31,9 @@ db.sqlite3-journal
 media/
 staticfiles/
 .env
+.env.local
+.env.*.local
+!.env.example
 .eslintcache
 exclude/
 docs

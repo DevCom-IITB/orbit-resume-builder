@@ -12,7 +12,8 @@ it.each([true, false])(
         const result = await generateEntry('r', 's', 'e', enabled)
         expect(post).toHaveBeenCalledWith(
             '/api/resumes/r/sections/s/entries/e/generate/',
-            { fit_to_line: enabled }
+            { fit_to_line: enabled },
+            { params: { async: 1 } }
         )
         expect(result.fitting?.status).toBe('disabled')
     }

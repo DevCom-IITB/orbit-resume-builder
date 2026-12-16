@@ -58,10 +58,11 @@ const ResumeSection = ({
     const [isReorderEnabled, setReorderEnabled] = useState(false)
     const [showProjectModal, setShowProjectModal] = useState(false)
     const [showGithubModal, setShowGithubModal] = useState(false)
+    const [githubError, setGithubError] = useState<string | null>(null)
     const [githubRepos, setGithubRepos] = useState<Repo[]>([])
     const [showGithubAuthModal, setShowGithubAuthModal] = useState(false)
     const [githubAuthStatus, setGithubAuthStatus] = useState<
-        'auth' | 'fetch' | 'error'
+        'auth' | 'fetch' | 'error' | 'idle'
     >('auth')
     const [isImportingProjects, setIsImportingProjects] = useState(false)
 
@@ -139,85 +140,153 @@ const ResumeSection = ({
         })
     }
 
+    const loadRepositories = async () => {
+        const repos = await getGithubRepositories()
+        setGithubRepos(repos.map((repo) => ({ ...repo, selected: false })))
+    }
+
+    const showAuthError = (message: string) => {
+        setGithubError(message)
+        setGithubAuthStatus('error')
+        window.setTimeout(() => {
+            setShowGithubAuthModal(false)
+            setGithubAuthStatus('idle')
+        }, 2500)
+    }
+
     const handleGithubImport = async () => {
         setShowProjectModal(false)
-        // Change this to an API call to check if connected to github
+        setGithubError(null)
+
+        let status
         try {
-            const connected = await getGithubStatus()
+            status = await getGithubStatus()
+        } catch (error) {
+            console.error('[ResumeSection] GitHub status check failed:', error)
+            setShowGithubAuthModal(true)
+            showAuthError('Could not reach the server. Please try again.')
+            return
+        }
 
-            if (connected) {
-                setGithubAuthStatus('fetch')
-                setShowGithubAuthModal(true)
+        if (!status.configured) {
+            setShowGithubAuthModal(true)
+            showAuthError(
+                'GitHub import is not configured on this server. Ask an admin to set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.'
+            )
+            return
+        }
 
-                const repos = await getGithubRepositories()
-
-                setGithubRepos(
-                    repos.map((repo: Repo) => ({
-                        ...repo,
-                        selected: false,
-                    }))
+        if (status.connected) {
+            setGithubAuthStatus('fetch')
+            setShowGithubAuthModal(true)
+            try {
+                await loadRepositories()
+            } catch (error) {
+                console.error(
+                    '[ResumeSection] Failed to list repositories:',
+                    error
                 )
+                showAuthError('Could not load your repositories.')
+                return
+            }
+            setShowGithubAuthModal(false)
+            setGithubAuthStatus('idle')
+            setShowGithubModal(true)
+            return
+        }
 
-                setShowGithubAuthModal(false)
-                setGithubAuthStatus('fetch')
-                setShowGithubModal(true)
+        // Not connected yet — run the OAuth popup.
+        let authorizationUrl: string
+        try {
+            const redirectTo = window.location.pathname + window.location.search
+            authorizationUrl = await getGithubAuthorizationUrl(redirectTo)
+        } catch (error) {
+            console.error(
+                '[ResumeSection] Failed to start GitHub OAuth:',
+                error
+            )
+            setShowGithubAuthModal(true)
+            showAuthError('Could not start GitHub sign-in.')
+            return
+        }
 
+        const popup = window.open(
+            authorizationUrl,
+            'github-oauth',
+            'popup,width=700,height=800,left=300,top=100'
+        )
+
+        setGithubAuthStatus('auth')
+        setShowGithubAuthModal(true)
+
+        if (!popup) {
+            showAuthError(
+                'The GitHub popup was blocked. Allow popups and retry.'
+            )
+            return
+        }
+
+        const finish = async () => {
+            let connected = false
+            try {
+                connected = (await getGithubStatus()).connected
+            } catch (error) {
+                console.error(
+                    '[ResumeSection] GitHub status check failed:',
+                    error
+                )
+            }
+
+            if (!connected) {
+                showAuthError('GitHub authentication was cancelled or failed.')
                 return
             }
 
-            const redirectTo = window.location.pathname + window.location.search
+            setGithubAuthStatus('fetch')
+            try {
+                await loadRepositories()
+            } catch (error) {
+                console.error(
+                    '[ResumeSection] Failed to list repositories:',
+                    error
+                )
+                showAuthError(
+                    'Connected, but your repositories could not be loaded.'
+                )
+                return
+            }
 
-            const authorizationUrl = await getGithubAuthorizationUrl(redirectTo)
-
-            const popup = window.open(
-                authorizationUrl,
-                'github-oauth',
-                'popup,width=700,height=800,left=300,top=100'
-            )
-
-            setGithubAuthStatus('auth')
-            setShowGithubAuthModal(true)
-
-            const timer = window.setInterval(async () => {
-                if (!popup || popup.closed) {
-                    clearInterval(timer)
-
-                    const connected = await getGithubStatus()
-
-                    if (!connected) {
-                        setGithubAuthStatus('error')
-
-                        setTimeout(() => {
-                            setShowGithubAuthModal(false)
-                        }, 2000)
-                        return
-                    } else {
-                        setShowGithubModal(true)
-                    }
-
-                    setGithubAuthStatus('fetch')
-
-                    const repos = await getGithubRepositories()
-
-                    console.log(repos)
-
-                    setGithubRepos(
-                        repos.map((repo: Repo) => ({
-                            ...repo,
-                            selected: false,
-                        }))
-                    )
-
-                    setTimeout(() => {
-                        setShowGithubAuthModal(false)
-                        // setGithubAuthStatus('idle')
-                        // setShowGithubModal(true)
-                    }, 2000)
-                }
-            }, 500)
-        } catch (error) {
-            console.error('Failed to start GitHub OAuth:', error)
+            setShowGithubAuthModal(false)
+            setGithubAuthStatus('idle')
+            setShowGithubModal(true)
         }
+
+        // The callback page posts a message when it closes; polling for a
+        // closed popup is the fallback for when the user dismisses it.
+        let settled = false
+        const settle = () => {
+            if (settled) return
+            settled = true
+            window.clearInterval(timer)
+            window.removeEventListener('message', onMessage)
+            void finish()
+        }
+
+        const onMessage = (event: MessageEvent) => {
+            if (event.source !== popup) return
+            const type = (event.data as { type?: string } | null)?.type
+            if (
+                type === 'GITHUB_AUTH_SUCCESS' ||
+                type === 'GITHUB_AUTH_ERROR'
+            ) {
+                settle()
+            }
+        }
+        window.addEventListener('message', onMessage)
+
+        const timer = window.setInterval(() => {
+            if (popup.closed) settle()
+        }, 500)
     }
 
     const handleClearAllImports = () => {
@@ -456,7 +525,8 @@ const ResumeSection = ({
             <GithubAuthModal
                 open={showGithubAuthModal}
                 authStatus={githubAuthStatus}
-                onClose={handleAuthModalClose}
+                errorMessage={githubError}
+                onClose={() => handleAuthModalClose("cancel")}
             />
         </div>
     )

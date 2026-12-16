@@ -1,6 +1,9 @@
 import hashlib
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import tarfile
 import uuid
 from io import BytesIO
@@ -394,10 +397,6 @@ def compile_latex(latex: str) -> bytes:
     Each compile job runs in an isolated per-job subdirectory inside the container
     so concurrent requests cannot interfere with each other.
     """
-    if _get_docker_client() is None:
-        raise RuntimeError(
-            "Docker client is not available. Start Docker Desktop and try again."
-        )
 
     # -- Cache lookup --------------------------------------------------------
     latex_hash = hashlib.sha256(latex.encode("utf-8")).hexdigest()
@@ -412,9 +411,54 @@ def compile_latex(latex: str) -> bytes:
     return pdf_bytes
 
 
+LOGO_FILENAMES = ("iitb-logo.png", "iitb-logo.jpeg")
+
+
+def _logo_dir():
+    return os.path.dirname(os.path.dirname(__file__))
+
+
+def _local_pdflatex():
+    return shutil.which("pdflatex")
+
+
+def compile_latex_locally(latex):
+    executable = _local_pdflatex()
+    if executable is None:
+        raise RuntimeError("pdflatex is not installed.")
+    pdf, _ = _compile_local(latex, executable, read_pdf=True)
+    return pdf
+
+
+def _compile_local(latex, executable, *, read_pdf):
+    with tempfile.TemporaryDirectory(prefix="orbit-latex-") as workdir:
+        from pathlib import Path
+
+        folder = Path(workdir)
+        (folder / "main.tex").write_text(latex, encoding="utf-8")
+        for filename in LOGO_FILENAMES:
+            source = Path(_logo_dir()) / filename
+            if source.is_file():
+                shutil.copyfile(source, folder / filename)
+        result = subprocess.run(
+            [executable, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+            cwd=folder, capture_output=True, timeout=30, check=False,
+        )
+        log = result.stdout.decode("utf-8", errors="replace")
+        if result.returncode or not (folder / "main.pdf").is_file():
+            raise RuntimeError(f"Local LaTeX compilation failed.\n{log[-3000:]}")
+        return (folder / "main.pdf").read_bytes() if read_pdf else b"", log
+
+
 def compile_latex_job(latex: str, *, read_pdf=True):
     """Uncached isolated compile returning PDF bytes and diagnostic output."""
-    container = _get_latex_container()
+    try:
+        container = _get_latex_container()
+    except RuntimeError:
+        executable = _local_pdflatex()
+        if executable is None:
+            raise
+        return _compile_local(latex, executable, read_pdf=read_pdf)
     job_id = uuid.uuid4().hex
     workdir = f"/usr/src/tex/{job_id}"
 
@@ -428,8 +472,8 @@ def compile_latex_job(latex: str, *, read_pdf=True):
             tar.addfile(tarinfo=info, fileobj=BytesIO(encoded))
 
             # Include logo files inside the container working directory if they exist
-            base_dir = os.path.dirname(os.path.dirname(__file__))
-            for filename in ["iitb-logo.png", "iitb-logo.jpeg"]:
+            base_dir = _logo_dir()
+            for filename in LOGO_FILENAMES:
                 logo_path = os.path.join(base_dir, filename)
                 if os.path.exists(logo_path):
                     with open(logo_path, "rb") as f:

@@ -30,7 +30,7 @@ def test_sanitize_text_rejects_commands():
 
 
 def test_convert_header_formats_contacts():
-    """Test that convert_header correctly formats contact information."""
+    """Test that convert_header renders the identity block and contact links."""
     header = {
         "name": "Jane Doe",
         "roll_no": "22B0001",
@@ -57,12 +57,12 @@ def test_convert_education_builds_table():
             "university": "IIT Bombay",
             "institute": "IIT Bombay",
             "cpi": "9.1",
-            "year": "2021-2025",
+            "year": "2025",
         }
     ]
     latex = convert_education(education)
     assert "\\textbf{Examination}" in latex
-    assert "B.Tech" in latex
+    assert "Graduation" in latex
     assert "IIT Bombay" in latex
     assert "9.1" in latex
 

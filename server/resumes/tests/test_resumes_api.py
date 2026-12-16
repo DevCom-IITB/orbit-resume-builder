@@ -1,5 +1,14 @@
+"""API tests for the resume CRUD surface.
+
+These exercise the template/section/entry model introduced by the resume-models
+refactor: a resume is created from a ResumeTemplate, its default sections come
+from that template's manifest, and content lives on SectionEntry rows.
+"""
+
 import json
+
 import pytest
+from django.core.management import call_command
 from rest_framework.test import APIClient
 
 # Template and theme created by migration 0004 (and refreshed by seed_templates).
@@ -101,19 +110,10 @@ def test_pin_toggle_and_list_order(monkeypatch):
     assert resp_b.status_code == 201
     id_b = resp_b.json()["id"]
 
-    resp_pin = client.patch(
-        f"/api/resumes/{id_b}/",
-        data=json.dumps({"is_pinned": True}),
-        content_type="application/json",
-    )
-    assert resp_pin.status_code == 200
-    assert resp_pin.json()["is_pinned"] is True
-
-    resp_list = client.get("/api/resumes/")
-    results = resp_list.json()["results"]
-    assert results[0]["id"] == id_b
+    assert client.patch(f"/api/resumes/{id_a}/", {"is_pinned": True}).status_code == 200
+    results = client.get("/api/resumes/").json()["results"]
+    assert [item["id"] for item in results[:2]] == [id_a, id_b]
     assert results[0]["is_pinned"] is True
-    assert results[1]["id"] == id_a
 
 
 @pytest.mark.django_db

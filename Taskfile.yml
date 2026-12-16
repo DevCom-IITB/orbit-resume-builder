@@ -4,6 +4,8 @@ vars:
   SERVER_DIR: server
   CLIENT_DIR: client
   PYTHON: python3
+  LATEX_IMAGE: resume-renderer:latest
+  LATEX_CONTAINER: latex-renderer
 
 tasks:
   default:
@@ -12,10 +14,32 @@ tasks:
       - task --list
 
   setup:
-    desc: Install backend and frontend dependencies
-    deps:
-      - server:install
-      - client:install
+    desc: Install dependencies, apply migrations, and seed templates
+    cmds:
+      - task: server:install
+      - task: client:install
+      - task: server:migrate
+      - task: server:seed
+
+  latex:setup:
+    desc: Build the LaTeX image and start the persistent render container
+    cmds:
+      - docker build -t {{.LATEX_IMAGE}} server/resume_renderer
+      - docker volume create latex-cache
+      - docker rm -f {{.LATEX_CONTAINER}} 2>/dev/null || true
+      - >-
+        docker run -d --name {{.LATEX_CONTAINER}} --memory=1.5g
+        -v latex-cache:/root/.cache/texmf {{.LATEX_IMAGE}} sleep infinity
+
+  latex:start:
+    desc: Start the LaTeX render container if it is stopped
+    cmds:
+      - docker start {{.LATEX_CONTAINER}}
+
+  latex:stop:
+    desc: Stop the LaTeX render container
+    cmds:
+      - docker stop {{.LATEX_CONTAINER}}
 
   dev:
     desc: Start the backend and frontend dev servers in separate terminals
@@ -23,12 +47,13 @@ tasks:
       - task server:run & task client:dev
 
   check:
-    desc: Run the main backend and frontend checks
-    deps:
-      - server:test
-      - server:lint
-      - client:lint
-      - client:build
+    desc: Run every check CI runs
+    cmds:
+      - task: server:test
+      - task: server:lint
+      - task: client:lint
+      - task: client:format:check
+      - task: client:build
 
   server:install:
     desc: Install Python dependencies
@@ -41,6 +66,18 @@ tasks:
     dir: "{{.SERVER_DIR}}"
     cmds:
       - "{{.PYTHON}} manage.py migrate"
+
+  server:seed:
+    desc: Seed templates, themes and section types (required after migrate)
+    dir: "{{.SERVER_DIR}}"
+    cmds:
+      - "{{.PYTHON}} manage.py seed_templates"
+
+  server:install:rag:
+    desc: Install the optional RAG extras (large — pulls in torch)
+    dir: "{{.SERVER_DIR}}"
+    cmds:
+      - "{{.PYTHON}} -m pip install -r requirements-rag.txt"
 
   server:run:
     desc: Run the Django development server
@@ -105,6 +142,18 @@ tasks:
     dir: "{{.CLIENT_DIR}}"
     cmds:
       - npm run lint
+
+  client:format:
+    desc: Format frontend code with Prettier
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - npx prettier --write .
+
+  client:format:check:
+    desc: Verify Prettier formatting (CI does this too)
+    dir: "{{.CLIENT_DIR}}"
+    cmds:
+      - npx prettier --check .
 
   client:preview:
     desc: Preview the production build locally

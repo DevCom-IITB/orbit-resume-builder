@@ -63,10 +63,6 @@ def load_full_resume_fixture() -> dict:
 # The fixture is a recorded LLM output from before the schema change in 5dba970
 # ("fixed issues with pdf gen"); it must be regenerated with a real LLM run.
 # strict=True flags this marker once the fixture validates again.
-@pytest.mark.xfail(
-    reason="Recorded fixture predates the current JSON schema; regenerate it.",
-    strict=True,
-)
 def test_user_input_to_full_pdf(tmp_path, monkeypatch):
     """
     End-to-end test:

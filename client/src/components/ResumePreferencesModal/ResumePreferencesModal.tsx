@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import styled, { keyframes } from 'styled-components'
 import ToggleGroup from './ToggleGroup'
 import ResumePreview from './ResumePreview'
+import type { JsonValue } from '../../types/resume'
 
 // ── Animations ──────────────────────────────────────────────────────────────
 
@@ -311,7 +312,7 @@ export default function ResumePreferencesModal({
             resumeType === 'iitb' ? 'iitb-general' : 'external-standard'
         const visualThemeKey =
             resumeType === 'iitb' ? 'iitb-classic' : 'external-standard'
-        const configOverride: Record<string, unknown> =
+        const configOverride: Record<string, JsonValue> =
             resumeType === 'iitb' ? { header_style: header } : {}
 
         try {

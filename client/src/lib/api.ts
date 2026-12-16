@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { Repo } from '../types/editor-panel/repos'
 import type {
     FontOption,
     GetStyleResponse,
@@ -16,7 +17,6 @@ import type {
     GenerationStatus,
     FittingReport,
 } from '../types/resume'
-import type { Repo } from '../types/editor-panel/repos'
 
 // ============================================================================
 // AXIOS BASE INSTANCE
@@ -26,16 +26,6 @@ export const APIInstance = axios.create({
     baseURL: import.meta.env?.VITE_API_HOST,
     timeout: 300000,
     withCredentials: false,
-    headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-    },
-})
-
-export const GithubAPIInstance = axios.create({
-    baseURL: import.meta.env?.VITE_API_HOST,
-    timeout: 300000,
-    withCredentials: true,
     headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -411,9 +401,13 @@ export async function addEntry(
     rawInput = '',
     content?: unknown
 ): Promise<SectionEntry> {
+    const body: Record<string, unknown> = { raw_input: rawInput }
+    // Supplying content up front marks the entry as generated, so it renders
+    // straight away instead of sitting in "pending".
+    if (content !== undefined) body.content = content
     const res = await APIInstance.post(
         `/api/resumes/${resumeId}/sections/${sectionId}/entries/`,
-        { raw_input: rawInput, content }
+        body
     )
     return mapEntry(res.data)
 }
@@ -830,16 +824,16 @@ export async function getGithubAuthorizationUrl(
     return res.data.authorization_url
 }
 
-export async function getGithubStatus(): Promise<boolean> {
-    const res = await GithubAPIInstance.get(
+export async function getGithubStatus(): Promise<{ configured: boolean; connected: boolean }> {
+    const res = await APIInstance.get(
         '/api/resume-renderer/github/status/'
     )
 
-    return res.data.connected
+    return res.data
 }
 
-export async function getGithubRepositories() {
-    const res = await GithubAPIInstance.get(
+export async function getGithubRepositories(): Promise<Repo[]> {
+    const res = await APIInstance.get(
         '/api/resume-renderer/github/repositories/'
     )
 
@@ -847,14 +841,19 @@ export async function getGithubRepositories() {
 }
 
 export async function importGithubProjects(repositories: Repo[]) {
-    const res = await GithubAPIInstance.post(
+    const res = await APIInstance.post(
         '/api/resume-renderer/github/import-projects/',
         {
-            repositories,
+            repositories: repositories.map((repo) => ({
+                name: repo.name,
+                owner: repo.owner,
+                description: repo.description,
+                language: repo.language,
+                stargazers_count: repo.stars,
+            })),
         }
     )
-
-    return res.data.data
+    return res.data?.data ?? []
 }
 
 // ============================================================================

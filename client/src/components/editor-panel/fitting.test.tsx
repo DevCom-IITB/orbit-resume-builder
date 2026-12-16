@@ -5,6 +5,7 @@ import SectionItem from './section-item'
 import RefitControl from './RefitControl'
 import {
     generateEntry,
+    getFollowups,
     updateEntry,
     previewRefit,
     applyRefit,
@@ -13,6 +14,7 @@ import type { LocalEntry } from '../../types/editor-panel/local-state'
 import type { RefitPreview } from '../../types/resume'
 
 vi.mock('../../lib/api', () => ({
+    getFollowups: vi.fn().mockResolvedValue([]),
     generateEntry: vi.fn(),
     updateEntry: vi.fn(),
     previewRefit: vi.fn(),
@@ -52,6 +54,7 @@ function sectionItem(value = entry) {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    vi.mocked(getFollowups).mockResolvedValue([])
 })
 
 describe('generation fitting preference', () => {

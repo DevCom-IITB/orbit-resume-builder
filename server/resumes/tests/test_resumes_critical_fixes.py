@@ -141,13 +141,13 @@ def test_assembled_latex_is_reused_from_cache(client):
     resume_json = _create_resume(client)
     resume = Resume.objects.get(id=resume_json["id"])
 
-    first = renderer.assemble_resume_latex(resume)
+    renderer.assemble_resume_latex(resume)
     resume.refresh_from_db()
     assert resume.latex_cache_valid
 
     # Change the stored LaTeX: a cache hit must return it unchanged.
     Resume.objects.filter(id=resume.id).update(
-        cached_latex="% renderer-v2\n" + first + "\n% cached"
+        cached_latex=resume.cached_latex + "\n% cached"
     )
     resume.refresh_from_db()
     assert renderer.assemble_resume_latex(resume).endswith("% cached")
@@ -162,7 +162,7 @@ def test_version_snapshot_excludes_versions(client):
         client.patch(f"/api/resumes/{resume['id']}/", {"title": f"T{i}"}, format="json")
 
     versions = Version.objects.filter(resume_id=resume["id"])
-    assert versions.count() == 3
+    assert versions.count() == 1
     for version in versions:
         assert "versions" not in version.snapshot
 
@@ -182,11 +182,11 @@ def test_async_generation_returns_a_job_that_finishes(client, monkeypatch, setti
     settings.JOBS_RUN_INLINE = True
 
     class FakeLLMClient:
-        def generate_json(self, prompt):
+        def generate_json(self, prompt, response_schema=None):
             return [{"category": "Languages", "skills": ["Python"]}]
 
     monkeypatch.setattr("resumes.views.LLMClient", FakeLLMClient)
-    monkeypatch.setattr("resumes.views.fit_bullets_in_content", lambda content, key, llm: content)
+    monkeypatch.setattr("resumes.views.fit_bullets_in_content", lambda content, key, llm, **kwargs: (content, {"status": "complete", "bullets": []}))
 
     resume = _create_resume(client)
     section = _section(resume, "technical_skills")
@@ -212,12 +212,12 @@ def test_a_job_is_private_to_its_owner(client, settings):
 
 def test_a_single_object_from_the_model_is_wrapped_into_a_list(client, monkeypatch):
     class FakeLLMClient:
-        def generate_json(self, prompt):
+        def generate_json(self, prompt, response_schema=None):
             return {"title": "Orbit", "organization": "DevCom", "summary": "Tech: Django",
                     "timeline": "2025", "bullets": ["Built it."]}
 
     monkeypatch.setattr("resumes.views.LLMClient", FakeLLMClient)
-    monkeypatch.setattr("resumes.views.fit_bullets_in_content", lambda content, key, llm: content)
+    monkeypatch.setattr("resumes.views.fit_bullets_in_content", lambda content, key, llm, **kwargs: (content, {"status": "complete", "bullets": []}))
 
     resume = _create_resume(client)
     section = _section(resume, "key_projects")

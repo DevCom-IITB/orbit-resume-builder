@@ -27,9 +27,9 @@ def test_lite_model_uses_same_gemini_key_and_leaves_main_model_unchanged(monkeyp
 def test_unsupported_provider_raises_error(monkeypatch):
     monkeypatch.setenv("RESUME_LLM_PROVIDER", "azure_openai")
     with pytest.raises(
-        llm_client.LLMClientError, match="RESUME_LLM_PROVIDER must be 'gemini'"
+        llm_client.LLMClientError, match="RESUME_LLM_PROVIDER must be"
     ):
-        llm_client.GeminiLLMClient()
+        llm_client.LLMClient()
 
 
 def test_lite_requires_explicit_model(monkeypatch):

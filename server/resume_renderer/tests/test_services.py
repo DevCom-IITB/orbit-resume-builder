@@ -1,5 +1,9 @@
+import pytest
+from django.core.management import call_command
+
 from resume_renderer.services.markdown_parser import MARKDOWN_PARSER
 from resume_renderer.services import renderer
+from resumes.models import VisualTheme
 
 
 def test_markdown_parser():

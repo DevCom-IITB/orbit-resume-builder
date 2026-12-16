@@ -17,7 +17,7 @@ from resume_renderer.services.prompts import build_resume_prompt
 def test_legacy_prompt_restored_without_short_word_target(section):
     prompt = build_resume_prompt(section, "Built a Python CLI.")
     assert "15-35 words" in prompt
-    assert "1 line (80–95 chars) or 2 lines (160–190 chars)" in prompt
+    assert "100–110 characters" in prompt
     assert "Do not invent facts" in prompt
     assert "12–13" not in prompt
     assert "14–15" not in prompt

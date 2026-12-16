@@ -34,7 +34,7 @@ class LatexRenderSerializer(serializers.Serializer):
     key_projects = serializers.ListField(child=serializers.DictField(), required=False)
     pors = serializers.ListField(child=serializers.DictField(), required=False)
     scholastic_achievements = serializers.ListField(
-        child=serializers.CharField(), required=False
+        child=serializers.DictField(), required=False
     )
     courses = serializers.ListField(child=serializers.DictField(), required=False)
     technical_skills = serializers.ListField(
@@ -95,10 +95,17 @@ class LatexRenderSerializer(serializers.Serializer):
         if not isinstance(achievements, list):
             raise serializers.ValidationError("Scholastic achievements must be a list.")
 
-        if not all(isinstance(a, str) for a in achievements):
-            raise serializers.ValidationError(
-                "All scholastic achievements must be strings."
-            )
+        # Each achievement is {"text": str, "year": str} — see the section's
+        # JSON schema in resume_renderer/JSONSchema/jsonschema.py.
+        for idx, item in enumerate(achievements):
+            if not isinstance(item, dict):
+                raise serializers.ValidationError(
+                    f"Scholastic_achievements[{idx}] must be an object with 'text'."
+                )
+            if not isinstance(item.get("text"), str) or not item["text"].strip():
+                raise serializers.ValidationError(
+                    f"Scholastic_achievements[{idx}].text must be a non-empty string."
+                )
 
     def validate_courses(self, courses: list) -> None:
         if not isinstance(courses, list):

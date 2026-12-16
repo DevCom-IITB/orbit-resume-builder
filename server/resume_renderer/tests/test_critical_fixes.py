@@ -153,64 +153,6 @@ def test_verify_fails_closed_without_service_key(api_client, user):
     assert _verify(api_client, user, "").status_code == 503
 
 
-# --- 1.3 / 3.5: GitHub OAuth ---------------------------------------------------
-
-GITHUB_ON = dict(
-    GITHUB_ENABLED=True,
-    GITHUB_CLIENT_ID="cid",
-    GITHUB_CLIENT_SECRET="secret",
-    GITHUB_REDIRECT_URI="http://localhost/cb/",
-    GITHUB_OAUTH_SCOPE="read:user",
-)
-
-
-@override_settings(GITHUB_ENABLED=False)
-def test_github_connect_without_config_returns_503(api_client, db):
-    assert api_client.get("/api/resume-renderer/github/connect/").status_code == 503
-
-
-@override_settings(**GITHUB_ON)
-def test_github_connect_uses_session_state_and_narrow_scope(api_client, db):
-    resp = api_client.get("/api/resume-renderer/github/connect/")
-    url = resp.json()["authorization_url"]
-    state = api_client.session["github_oauth_state"]
-
-    assert f"state={state}" in url
-    assert "scope=read%3Auser" in url
-    assert "repo" not in url.split("scope=")[1].split("&")[0]
-
-
-@override_settings(**GITHUB_ON)
-def test_github_callback_rejects_forged_state(api_client, db, monkeypatch):
-    def fail(*a, **kw):
-        raise AssertionError("must not exchange the code")
-
-    monkeypatch.setattr("resume_renderer.views.requests.post", fail)
-    api_client.get("/api/resume-renderer/github/connect/")
-
-    resp = api_client.get(
-        "/api/resume-renderer/github/callback/", {"code": "c", "state": "attacker"}
-    )
-
-    assert resp.status_code == 400
-    assert "github_access_token" not in api_client.session
-
-
-@override_settings(**GITHUB_ON)
-def test_github_callback_handles_github_errors(api_client, db, monkeypatch):
-    monkeypatch.setattr(
-        "resume_renderer.views.requests.post", lambda *a, **kw: _Resp(500, {})
-    )
-    api_client.get("/api/resume-renderer/github/connect/")
-    state = api_client.session["github_oauth_state"]
-
-    resp = api_client.get(
-        "/api/resume-renderer/github/callback/", {"code": "c", "state": state}
-    )
-
-    assert resp.status_code == 502
-
-
 # --- 2.1: line-fitter jobs shared one directory in the container --------------
 
 

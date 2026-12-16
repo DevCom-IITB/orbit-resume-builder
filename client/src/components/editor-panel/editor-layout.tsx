@@ -414,6 +414,7 @@ const EditorPanel = ({
                                 )}
                                 onSectionCollapse={handleSectionCollapse}
                                 onEntryExpanded={handleEntryExpanded}
+                                profileDefaults={resume.profileDefaults}
                                 onEntriesChanged={handleEntriesChanged}
                                 onEntryUpdated={handleEntryUpdated}
                                 onRenderRequest={onRenderRequest}

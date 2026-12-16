@@ -40,13 +40,13 @@ def test_render_defaults_config(api_client, user, monkeypatch):
     payload = {
         "header": {
             "name": "Jane Doe",
-            "edu": "B.Tech",
-            "contact": {
-                "email": "jane@example.com",
-                "phone": "+1 555 000",
-                "linkedin": "jane-doe",
-                "github": "janedoe",
-            },
+            "roll_no": "21B0001",
+            "department": "Computer Science and Engineering",
+            "degree": "B.Tech.",
+            "institution": "Indian Institute of Technology Bombay",
+            "gender": "Female",
+            "email": "jane@example.com",
+            "phone": "+1 555 000",
         },
         "education": [],
         "experience": [],
@@ -163,7 +163,7 @@ def test_render_accepts_new_sections_and_passes_latex(api_client, user, monkeypa
                 "university": "IIT Bombay",
                 "institute": "IIT Bombay",
                 "cpi": "9.1",
-                "year": "2021-2025",
+                "year": "2025",
             }
         ],
         "experience": [
@@ -193,7 +193,7 @@ def test_render_accepts_new_sections_and_passes_latex(api_client, user, monkeypa
                 "bullets": ["Led module"],
             }
         ],
-        "scholastic_achievements": ["Achieved rank"],
+        "scholastic_achievements": [{"text": "Achieved rank", "year": "2025"}],
         "courses": [
             {
                 "category": "CS",

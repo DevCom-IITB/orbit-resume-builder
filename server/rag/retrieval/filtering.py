@@ -39,7 +39,7 @@ class UnsupportedBackendError(ValueError):
 
     def __init__(self, backend: str):
         super().__init__(
-            f"Unsupported backend '{backend}'. Use 'qdrant', 'pgvector', or 'chroma'."
+            f"Unsupported backend '{backend}'. Use 'chroma' or 'pgvector'."
         )
 
 
@@ -58,7 +58,7 @@ def validate_section_key(section_key: str) -> str:
 def build_metadata_filter(
     section_key: str,
     extra_filters: Optional[Dict[str, Any]] = None,
-    backend: str = "qdrant",
+    backend: str = "chroma",
 ):
     """
     Build a metadata filter for vector search.
@@ -68,10 +68,10 @@ def build_metadata_filter(
         extra_filters: optional equality filters, e.g. {"domain": "finance",
             "company": "Accenture"}. Lets you add new filterable metadata
             fields later without changing this function's signature.
-        backend: "qdrant" (default) or "pgvector".
+        backend: "chroma" (default) or "pgvector".
 
     Returns:
-        - backend="qdrant"   -> qdrant_client.models.Filter object
+        - backend="chroma"   -> dict consumable as Chroma's `where` filter
         - backend="pgvector" -> dict {"where_sql": str, "params": dict}
 
     Raises:

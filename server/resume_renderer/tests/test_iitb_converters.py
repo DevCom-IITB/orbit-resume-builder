@@ -52,7 +52,7 @@ def _matching_environments(s: str) -> bool:
 # 1. Converter Unit Tests
 # ---------------------------------------------------------------------------
 
-def test_header_ends_with_minipage_blank_line_and_vspace():
+def test_header_ends_with_minipage():
     data = {
         "name": "Jane Doe",
         "roll_no": "210050001",
@@ -63,7 +63,7 @@ def test_header_ends_with_minipage_blank_line_and_vspace():
         "phone": "+91 9876543210",
     }
     out = convert_header.convert_header(data)
-    expected_end = r"\end{minipage}" + "\n\n" + vspace(HEADER_GAP_PT) + "\n"
+    expected_end = r"\end{minipage}" + "\n"
     assert out.endswith(expected_end)
     assert _balanced_braces(out)
 

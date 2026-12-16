@@ -356,13 +356,16 @@ class ResumeCreateSerializer(serializers.Serializer):
                     is_visible=True,
                 )
                 # Create one empty entry for singleton sections (header)
-                if not tst.section_type.allow_multiple_entries:
+                content = defaults.get(tst.section_type.key)
+                if tst.section_type.key == "header" and not (content or {}).get("name"):
+                    content = None
+                if content or not tst.section_type.allow_multiple_entries:
                     SectionEntry.objects.create(
                         section=section,
                         order=0,
                         raw_input="",
-                        content=None,
-                        generation_status="pending",
+                        content=content,
+                        generation_status="done" if content else "pending",
                     )
 
         return resume

@@ -19,8 +19,8 @@ if ITERATION_CALLS < 0:
     raise ImproperlyConfigured("ITERATION_CALLS must be a non-negative integer.")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
-DEBUG = env.bool("DJANGO_DEBUG")
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
+DEBUG = env.bool("DJANGO_DEBUG", default=False)
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
 # Development-only authentication shortcut.
 # Leave empty unless you explicitly want to enable it.
@@ -101,12 +101,27 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "resume_builder.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+# SQLite by default so a fresh clone runs with no database to provision.
+# Set DB_ENGINE (plus name/user/password/host/port) to point at MySQL/Postgres.
+_db_engine = env("DB_ENGINE", default="django.db.backends.sqlite3")
+if _db_engine == "django.db.backends.sqlite3":
+    DATABASES = {
+        "default": {
+            "ENGINE": _db_engine,
+            "NAME": env("DB_NAME", default=str(BASE_DIR / "db.sqlite3")),
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": _db_engine,
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER", default=""),
+            "PASSWORD": env("DB_PASSWORD", default=""),
+            "HOST": env("DB_HOST", default="localhost"),
+            "PORT": env("DB_PORT", default=""),
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -129,8 +144,17 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-CORS_ALLOWED_ORIGINS = env.list("FRONTEND_URLS")
+CORS_ALLOWED_ORIGINS = env.list(
+    "FRONTEND_URLS", default=["http://localhost:5173", "http://127.0.0.1:5173"]
+)
 CORS_ALLOW_CREDENTIALS = True
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+}
 
 # Allow Reach (localhost:3000) to embed Orbit in an iframe during local dev.
 if DEBUG:
@@ -147,3 +171,6 @@ ORBIT_LLM_USER_DAILY_WINDOW_SECONDS = env.int("ORBIT_LLM_USER_DAILY_WINDOW_SECON
 ORBIT_ABUSE_FIRST_BLOCK_SECONDS = env.int("ORBIT_ABUSE_FIRST_BLOCK_SECONDS", default=600)
 ORBIT_ABUSE_SECOND_BLOCK_SECONDS = env.int("ORBIT_ABUSE_SECOND_BLOCK_SECONDS", default=3600)
 ORBIT_ABUSE_THIRD_BLOCK_SECONDS = env.int("ORBIT_ABUSE_THIRD_BLOCK_SECONDS", default=86400)
+
+# Retrieval is optional when the local index is unavailable.
+RAG_ENABLED = env.bool("RAG_ENABLED", default=False)

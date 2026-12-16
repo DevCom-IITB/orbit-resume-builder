@@ -71,23 +71,9 @@ def extract_bullets(section_type: str, output):
 # 5dba970 ("fixed issues with pdf gen"), so they no longer validate. They need
 # to be regenerated with a real LLM run; editing them by hand would make them
 # fake "recorded" outputs. strict=True flags the marker once they pass again.
-STALE_FIXTURE_SECTIONS = {
-    "header",
-    "education",
-    "professional_experience",
-    "scholastic_achievements",
-}
-
-
 def _section_params():
     for section_type, inputs in TEST_INPUTS_BY_SECTION.items():
-        marks = ()
-        if section_type in STALE_FIXTURE_SECTIONS:
-            marks = pytest.mark.xfail(
-                reason="Recorded fixture predates the current JSON schema; regenerate it.",
-                strict=True,
-            )
-        yield pytest.param(section_type, inputs, marks=marks, id=section_type)
+        yield pytest.param(section_type, inputs, id=section_type)
 
 
 @pytest.mark.parametrize("section_type,inputs", list(_section_params()))
@@ -140,3 +126,47 @@ def test_llm_prompt_outputs_match_schema(section_type, inputs):
                 f"\nWord count: {word_count}"
                 f"\nExpected word count: 18 to 35"
             )
+
+
+# ---------------------------------------------------------------------------
+# Retrieved-context framing
+# ---------------------------------------------------------------------------
+
+
+def test_retrieved_context_is_framed_as_style_not_fact():
+    """Reference chunks are other students' real achievements.
+
+    Without explicit framing the model copies their numbers and employers into
+    the user's resume, which is a fabrication the base prompt does not catch:
+    those chunks *are* facts, just not this user's.
+    """
+    from resume_renderer.services.prompts import build_resume_prompt
+
+    prompt = build_resume_prompt(
+        section_type="key_projects",
+        user_input="built a resume tool",
+        retrieved_context=[
+            {
+                "entry_title": "Trading Engine",
+                "section_key": "key_projects",
+                "chunk": "Cut order latency by 40% across 12M daily trades",
+                "score": 0.9,
+            }
+        ],
+    )
+
+    assert "Cut order latency by 40%" in prompt
+    assert "Do NOT copy facts" in prompt
+    assert "built a resume tool" in prompt
+
+
+def test_prompt_omits_the_context_block_when_there_is_none():
+    from resume_renderer.services.prompts import build_resume_prompt
+
+    prompt = build_resume_prompt(
+        section_type="key_projects",
+        user_input="built a resume tool",
+        retrieved_context=None,
+    )
+
+    assert "Retrieved reference examples" not in prompt

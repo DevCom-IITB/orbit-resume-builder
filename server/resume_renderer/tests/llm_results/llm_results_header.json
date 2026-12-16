@@ -5,13 +5,13 @@
     "input": "Kushagra Misra BTech CSE IIT Bombay email kushagra@gmail.com phone 98769XXXXX linkedin kushagra-misra github kushagramisra06",
     "output": {
       "name": "Kushagra Misra",
-      "edu": "B.Tech. in Computer Science and Engineering, IIT Bombay",
-      "contact": {
-        "email": "kushagra@gmail.com",
-        "phone": "9876543210",
-        "linkedin": "kushagra-misra",
-        "github": "kushagramisra06"
-      }
+      "roll_no": "23B0001",
+      "department": "Computer Science and Engineering",
+      "degree": "B.Tech.",
+      "institution": "Indian Institute of Technology Bombay",
+      "gender": "Male",
+      "email": "kushagra@gmail.com",
+      "phone": "9876543210"
     }
   }
 ]

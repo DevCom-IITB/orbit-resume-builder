@@ -93,7 +93,7 @@ def test_generation_toggle_is_request_scoped(sample, monkeypatch, toggle):
     assert fitter.call_count == (0 if toggle is False else 1)
     expected_schema = entry.section.section_type.json_schema
     assert (
-        llm.generate_json.call_args.kwargs["response_schema"]
+        llm.generate_json.call_args.kwargs["response_schema"]["properties"]["generated_content"]
         == expected_schema
     )
     resume.refresh_from_db()
@@ -141,7 +141,7 @@ def test_generation_lite_preprocessing_uses_one_cached_call_and_original_schema(
     assert fitter.call_count == (2 if toggle else 0)
     expected_schema = entry.section.section_type.json_schema
     assert (
-        main.generate_json.call_args.kwargs["response_schema"]
+        main.generate_json.call_args.kwargs["response_schema"]["properties"]["generated_content"]
         == expected_schema
     )
     entry.refresh_from_db()

@@ -1,5 +1,20 @@
 export type GenerationStatus = 'pending' | 'generating' | 'done' | 'failed'
 
+/**
+ * Structured content for one entry. The shape is section-specific and is
+ * validated server-side against the section type's JSON schema, so the client
+ * treats it as opaque JSON rather than restating eight schemas.
+ */
+export type JsonValue =
+    | string
+    | number
+    | boolean
+    | null
+    | JsonValue[]
+    | { [key: string]: JsonValue }
+
+export type EntryContent = JsonValue
+
 export interface SectionEntry {
     id: string
     order: number

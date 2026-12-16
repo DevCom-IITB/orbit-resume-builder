@@ -4,16 +4,19 @@ import './GithubAuthModal.css'
 
 interface GithubAuthModalProps {
     open: boolean
-    onClose: (status: string) => void
-    authStatus: 'auth' | 'fetch' | 'error'
+    onClose: () => void
+    authStatus: 'auth' | 'fetch' | 'error' | 'idle'
+    errorMessage?: string | null
 }
 
 const GithubAuthModal = ({
     open,
     onClose,
     authStatus,
+    errorMessage,
 }: GithubAuthModalProps) => {
-    if (!open) return null
+    // 'idle' has no copy of its own — rendering it would read undefined below.
+    if (!open || authStatus === 'idle') return null
 
     const modalContent = {
         auth: {
@@ -35,14 +38,10 @@ const GithubAuthModal = ({
     }
 
     const content = modalContent[authStatus]
+    const isError = authStatus === 'error'
 
     return createPortal(
-        <div
-            className="modal-overlay"
-            onClick={() => {
-                onClose('authenticated')
-            }}
-        >
+        <div className="modal-overlay" onClick={onClose}>
             <div
                 className="modal-container github-auth-container"
                 onClick={(e) => e.stopPropagation()}
@@ -57,22 +56,24 @@ const GithubAuthModal = ({
 
                 <h2 className="github-auth-title">{content.title}</h2>
 
-                <p className="github-auth-description">{content.description}</p>
+                <p className="github-auth-description">
+                    {(isError && errorMessage) || content.description}
+                </p>
 
-                <div className="github-auth-loading">
-                    <span className="github-auth-spinner" />
+                {!isError && (
+                    <div className="github-auth-loading">
+                        <span className="github-auth-spinner" />
 
-                    <span>{content.loadingText}</span>
-                </div>
+                        <span>{content.loadingText}</span>
+                    </div>
+                )}
 
                 <button
                     disabled={authStatus === 'fetch'}
                     className="github-auth-cancel"
-                    onClick={() => {
-                        onClose('cancel')
-                    }}
+                    onClick={onClose}
                 >
-                    Cancel
+                    {isError ? 'Close' : 'Cancel'}
                 </button>
             </div>
         </div>,

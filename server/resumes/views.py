@@ -246,14 +246,9 @@ class ResumeDetail(APIView):
 
         serializer = ResumePatchSerializer(resume, data=request.data, partial=True)
         if serializer.is_valid():
-            updated = serializer.save()
-            # Pin toggles aren't content edits, so they don't get a version.
             if set(serializer.validated_data) - {"is_pinned"}:
-                Version.objects.create(
-                    resume=updated,
-                    snapshot=ResumeSnapshotSerializer(updated).data,
-                    created_by=request.user,
-                )
+                version_log.snapshot(resume, request.user)
+            updated = serializer.save()
             return Response(ResumeDetailSerializer(updated).data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -937,23 +932,9 @@ class GenerateEntryView(APIView):
 
             retrieved_context = None
             if stdef.key in RETRIEVAL_SECTION_KEYS:
-                try:
-                    from rag.chroma_client import get_resume_collection
-                    from rag.retrieval.main_pipeline import run_retrieval_pipeline
+                from rag.service import retrieve_context
 
-                    collection = get_resume_collection()
-                    rag_result = run_retrieval_pipeline(
-                        query=entry.raw_input,
-                        section_key=stdef.key,
-                        chroma_collection=collection,
-                        top_n=20,
-                        top_m=3,
-                    )
-                    retrieved_context = rag_result.get("retrieved_context")
-                except Exception as rag_exc:
-                    # Don't crash generation if retrieval fails — proceed without context.
-                    logger.warning(f"RAG retrieval failed: {rag_exc}")
-                    retrieved_context = None
+                retrieved_context = retrieve_context(stdef.key, entry.raw_input)
 
             lite_context = organize_input(
                 entry.raw_input, stdef.key, cache_scope=f"{resume.id}:{entry.id}"

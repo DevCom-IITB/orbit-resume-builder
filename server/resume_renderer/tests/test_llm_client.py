@@ -1,68 +1,43 @@
-from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
+import requests
 
 from resume_renderer.services.llm_client import LLMClient, LLMClientError
 
 
-def _client(monkeypatch, **env):
-    for k in ("HYDE_INFERENCE_KEY", "FALLBACK_LLM_API_KEY", "FALLBACK_LLM_BASE_URL", "FALLBACK_LLM_MODEL"):
-        monkeypatch.delenv(k, raising=False)
-    for k, v in env.items():
-        monkeypatch.setenv(k, v)
-    return LLMClient()
+def test_sarvam_is_default_and_missing_key_is_reported(monkeypatch):
+    monkeypatch.delenv("RESUME_LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    with pytest.raises(LLMClientError, match="SARVAM_API_KEY"):
+        LLMClient()
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    assert LLMClient().provider == "sarvam"
 
 
-def _reply(text):
-    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text))])
+def test_hyde_uses_configured_gateway_and_json_object_mode(monkeypatch):
+    monkeypatch.setenv("RESUME_LLM_PROVIDER", "hyde")
+    monkeypatch.setenv("HYDE_INFERENCE_KEY", "test-key")
+    monkeypatch.setenv("HYDE_BASE_URL", "https://hyde.example/v1/")
+    response = Mock()
+    response.json.return_value = {
+        "choices": [{"message": {"content": '```json\n{"example":"ok"}\n```'}}],
+    }
+    post = Mock(return_value=response)
+    monkeypatch.setattr(requests, "post", post)
+    schema = {"type": "object", "properties": {"example": {"type": "string"}}}
+
+    assert LLMClient().generate_json("Write an example", schema) == {"example": "ok"}
+    assert post.call_args.args[0] == "https://hyde.example/v1/chat/completions"
+    payload = post.call_args.kwargs["json"]
+    assert payload["model"] == "hyde/glm-5.3-flash"
+    assert payload["response_format"] == {"type": "json_object"}
+    assert '"example"' in payload["messages"][0]["content"]
 
 
-def test_missing_key_is_a_clear_error(monkeypatch):
-    with pytest.raises(LLMClientError, match="HYDE_INFERENCE_KEY"):
-        _client(monkeypatch)
-
-
-def test_json_is_cleaned_and_parsed(monkeypatch):
-    c = _client(monkeypatch, HYDE_INFERENCE_KEY="k")
-    monkeypatch.setattr(LLMClient, "_call", staticmethod(lambda p, prompt, j: 'Sure!\n```json\n{"a": 1}\n```'))
-    assert c.generate_json("x") == {"a": 1}
-
-
-def test_falls_back_to_second_provider(monkeypatch):
-    c = _client(
-        monkeypatch,
-        HYDE_INFERENCE_KEY="k",
-        FALLBACK_LLM_API_KEY="f",
-        FALLBACK_LLM_BASE_URL="http://x/v1",
-        FALLBACK_LLM_MODEL="m",
-    )
-
-    def call(provider, prompt, want_json):
-        if provider.name == "hyde":
-            raise RuntimeError("down")
-        return "ok"
-
-    monkeypatch.setattr(LLMClient, "_call", staticmethod(call))
-    assert c.generate_text("x") == "ok"
-
-
-def test_all_providers_failing_raises(monkeypatch):
-    c = _client(monkeypatch, HYDE_INFERENCE_KEY="k")
-    monkeypatch.setattr(LLMClient, "_call", staticmethod(lambda *a: (_ for _ in ()).throw(RuntimeError("boom"))))
-    with pytest.raises(LLMClientError, match="boom"):
-        c.generate_text("x")
-
-
-def test_json_mode_retries_without_response_format(monkeypatch):
-    c = _client(monkeypatch, HYDE_INFERENCE_KEY="k")
-    calls = []
-
-    def create(**kw):
-        calls.append("response_format" in kw)
-        if "response_format" in kw:
-            raise RuntimeError("response_format not supported")
-        return _reply('{"ok": true}')
-
-    c.providers[0].client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
-    assert c.generate_json("x") == {"ok": True}
-    assert calls == [True, False]
+def test_hyde_wraps_provider_failure(monkeypatch):
+    monkeypatch.setenv("RESUME_LLM_PROVIDER", "hyde")
+    monkeypatch.setenv("HYDE_INFERENCE_KEY", "test-key")
+    monkeypatch.setattr(requests, "post", Mock(side_effect=requests.Timeout))
+    with pytest.raises(LLMClientError, match="hyde request failed"):
+        LLMClient().generate_text("Write an example")

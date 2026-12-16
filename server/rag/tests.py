@@ -1,6 +1,8 @@
 import tempfile
 from pathlib import Path
 from unittest import TestCase
+
+import pytest
 from django.test import TestCase as DjangoTestCase
 from rag.utils import (
     EmbeddingService,
@@ -74,7 +76,7 @@ class DjangoRAGPipelineTest(DjangoTestCase):
         self.addCleanup(tmp_dir.cleanup)
         with self.settings(BASE_DIR=Path(tmp_dir.name)):
             chroma_service = ChromaService()
-        
+
         test_ids = ["test_1", "test_2"]
         test_docs = [
             "Deep learning projects on image recognition",

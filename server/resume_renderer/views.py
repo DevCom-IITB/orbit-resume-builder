@@ -1,3 +1,8 @@
+import json
+from django.contrib.auth import get_user_model
+from django.core import signing
+from resumes.models import GitHubAccount
+from .services.github_services import get_authenticated_user
 import base64
 import hmac
 import secrets
@@ -112,7 +117,7 @@ class LatexRenderView(APIView):
             first_name = user.first_name if user else ""
             last_name = user.last_name if user else ""
             email = user.email if user else f"{username}@iitb.ac.in"
-            
+
             full_name = f"{first_name} {last_name}".strip() or username
             header = {
                 "name": full_name,
@@ -413,236 +418,292 @@ def refine_resume_section(request, section_type):
 GITHUB_STATE_SESSION_KEY = "github_oauth_state"
 
 
-def _github_not_configured():
+GITHUB_STATE_SALT = "resume-builder.github.oauth.state"
+GITHUB_STATE_MAX_AGE = 600  # seconds
+
+
+def _github_configured() -> bool:
+    return bool(settings.GITHUB_CLIENT_ID and settings.GITHUB_CLIENT_SECRET)
+
+
+def _github_not_configured_response():
     return Response(
-        {"success": False, "error": "GitHub integration is not configured."},
+        {
+            "success": False,
+            "error": (
+                "GitHub import is not configured on this server. "
+                "Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET."
+            ),
+        },
         status=status.HTTP_503_SERVICE_UNAVAILABLE,
     )
 
 
+def _get_github_token(user) -> str | None:
+    account = GitHubAccount.objects.filter(user=user).first()
+    return account.access_token if account else None
+
+
+def _github_popup_response(message: dict) -> HttpResponse:
+    """Close the OAuth popup, handing the result back to the opener."""
+    payload = json.dumps(message).replace("<", r"\u003c")
+    detail = json.dumps(message.get("detail", "You may close this tab.")).replace("<", r"\u003c")
+    return HttpResponse(
+        f"""<!doctype html>
+<html>
+  <body>
+    <script>
+      try {{
+        var payload = {payload};
+        if (window.opener && !window.opener.closed) {{
+          window.opener.postMessage(payload, '*');
+        }}
+        if (window.parent && window.parent !== window) {{
+          window.parent.postMessage(payload, '*');
+        }}
+      }} finally {{
+        document.body.innerText = {detail};
+        setTimeout(function () {{ window.close(); }}, 400);
+      }}
+    </script>
+  </body>
+</html>""",
+        content_type="text/html",
+    )
+
+
+@method_decorator(csrf_exempt, name="dispatch")
 class GitHubConnectAPIView(APIView):
-    """
-    Returns the GitHub OAuth authorization URL.
+    """Return the GitHub OAuth authorization URL for the signed-in user.
+
+    The `state` parameter carries a signed, expiring token that names the
+    Django user. The callback arrives without any session cookie (it is a
+    top-level navigation from github.com), so the signature is what lets the
+    callback attach the access token to the right account.
     """
 
+    @token_required
     def get(self, request):
-        if not settings.GITHUB_ENABLED:
-            return _github_not_configured()
+        if not _github_configured():
+            return _github_not_configured_response()
 
-        # Random per-attempt state bound to this session; verified in the
-        # callback so an attacker can't link their GitHub token to a victim.
-        state = secrets.token_urlsafe(32)
-        request.session[GITHUB_STATE_SESSION_KEY] = state
+        redirect_to = request.query_params.get("redirect_to", "/")
+        state = signing.dumps(
+            {"user_id": request.user.id, "redirect_to": redirect_to},
+            salt=GITHUB_STATE_SALT,
+        )
 
-        params = {
-            "client_id": settings.GITHUB_CLIENT_ID,
-            "redirect_uri": settings.GITHUB_REDIRECT_URI,
-            "scope": settings.GITHUB_OAUTH_SCOPE,
-            "state": state,
-        }
-
-        query = urlencode(params)
-
-        return Response(
+        query = urlencode(
             {
-                "authorization_url":
-                    f"https://github.com/login/oauth/authorize?{query}"
+                "client_id": settings.GITHUB_CLIENT_ID,
+                "redirect_uri": settings.GITHUB_REDIRECT_URI,
+                "scope": settings.GITHUB_OAUTH_SCOPE,
+                "state": state,
             }
         )
 
+        return Response(
+            {"authorization_url": f"https://github.com/login/oauth/authorize?{query}"}
+        )
+
+
+@method_decorator(csrf_exempt, name="dispatch")
 class GitHubCallbackAPIView(APIView):
-    """
-    Exchanges GitHub OAuth code for an access token.
-    """
+    """Exchange the OAuth code for an access token and store it on the user."""
+
+    authentication_classes = []
+    permission_classes = []
 
     def get(self, request):
-        if not settings.GITHUB_ENABLED:
-            return _github_not_configured()
-
-        expected_state = request.session.pop(GITHUB_STATE_SESSION_KEY, None)
-        received_state = request.query_params.get("state") or ""
-        if not expected_state or not hmac.compare_digest(expected_state, received_state):
-            return Response(
-                {"error": "Invalid OAuth state."},
-                status=status.HTTP_400_BAD_REQUEST,
+        if not _github_configured():
+            return _github_popup_response(
+                {"type": "GITHUB_AUTH_ERROR", "detail": "GitHub is not configured."}
             )
 
         code = request.query_params.get("code")
+        state = request.query_params.get("state")
 
-        if not code:
-            return Response(
-                {"error": "Missing authorization code."},
-                status=status.HTTP_400_BAD_REQUEST,
+        if not code or not state:
+            return _github_popup_response(
+                {
+                    "type": "GITHUB_AUTH_ERROR",
+                    "detail": "Missing authorization code or state.",
+                }
+            )
+
+        try:
+            state_data = signing.loads(
+                state, salt=GITHUB_STATE_SALT, max_age=GITHUB_STATE_MAX_AGE
+            )
+        except signing.BadSignature:
+            return _github_popup_response(
+                {
+                    "type": "GITHUB_AUTH_ERROR",
+                    "detail": "The authorization link expired. Please try again.",
+                }
+            )
+
+        user = get_user_model().objects.filter(id=state_data.get("user_id")).first()
+        if user is None:
+            return _github_popup_response(
+                {"type": "GITHUB_AUTH_ERROR", "detail": "Unknown user."}
             )
 
         try:
             response = requests.post(
                 "https://github.com/login/oauth/access_token",
-                headers={
-                    "Accept": "application/json",
-                },
+                headers={"Accept": "application/json"},
                 data={
                     "client_id": settings.GITHUB_CLIENT_ID,
                     "client_secret": settings.GITHUB_CLIENT_SECRET,
                     "code": code,
                     "redirect_uri": settings.GITHUB_REDIRECT_URI,
                 },
-                timeout=10,
+                timeout=15,
             )
             response.raise_for_status()
-            token = response.json().get("access_token")
-        except (requests.RequestException, ValueError):
-            return Response(
-                {"error": "Could not reach GitHub to complete sign-in."},
-                status=status.HTTP_502_BAD_GATEWAY,
+            token_payload = response.json()
+        except requests.RequestException as error:
+            return _github_popup_response(
+                {
+                    "type": "GITHUB_AUTH_ERROR",
+                    "detail": f"Could not reach GitHub: {error}",
+                }
             )
 
-        if token is None:
-            return Response(
-                {"error": "Failed to obtain access token."},
-                status=status.HTTP_400_BAD_REQUEST,
+        token = token_payload.get("access_token")
+        if not token:
+            return _github_popup_response(
+                {
+                    "type": "GITHUB_AUTH_ERROR",
+                    "detail": token_payload.get(
+                        "error_description", "Failed to obtain an access token."
+                    ),
+                }
             )
 
-        request.session["github_access_token"] = token
-        request.session.modified = True
+        login_name = ""
+        try:
+            login_name = get_authenticated_user(token).get("login", "")
+        except Exception:
+            # A missing login is cosmetic — the token itself already works.
+            pass
 
-        return HttpResponse(
-            """
-            <!DOCTYPE html>
-            <html>
-                <head>
-                    <title>GitHub Authentication</title>
-                </head>
-
-                <body>
-                    <script>
-                        window.close();
-                    </script>
-                </body>
-            </html>
-            """
+        GitHubAccount.objects.update_or_create(
+            user=user,
+            defaults={
+                "access_token": token,
+                "github_login": login_name,
+                "scope": token_payload.get("scope", ""),
+            },
         )
-    
-class GitHubStatusAPIView(APIView):
-    """
-    Returns whether the current user has connected GitHub.
-    """
 
-    def get(self, request):
-        connected = "github_access_token" in request.session
-
-        return Response(
+        return _github_popup_response(
             {
-                "connected": connected
+                "type": "GITHUB_AUTH_SUCCESS",
+                "login": login_name,
+                "detail": "GitHub connected. You may close this tab.",
             }
         )
-       
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class GitHubStatusAPIView(APIView):
+    """Whether the signed-in user has a GitHub account connected."""
+
+    @token_required
+    def get(self, request):
+        account = GitHubAccount.objects.filter(user=request.user).first()
+        return Response(
+            {
+                "connected": account is not None,
+                "login": account.github_login if account else "",
+                "configured": _github_configured(),
+            }
+        )
+
+    @token_required
+    def delete(self, request):
+        GitHubAccount.objects.filter(user=request.user).delete()
+        return Response({"connected": False, "login": ""})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
 class GitHubRepositoriesAPIView(APIView):
-    """
-    Returns the authenticated user's GitHub repositories.
-    """
+    """List the connected account's repositories."""
 
-    def get(self, request, *args, **kwargs):
-        max_repos = int(request.query_params.get("max_repos", 10))
-
-        token = request.session.get("github_access_token")
-
+    @token_required
+    def get(self, request):
+        token = _get_github_token(request.user)
         if token is None:
             return Response(
-                {
-                    "success": False,
-                    "error": "GitHub account not connected."
-                },
+                {"success": False, "error": "GitHub account not connected."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
         try:
-            service = ProjectExtractionService()
+            max_repos = int(request.query_params.get("max_repos", 30))
+        except (TypeError, ValueError):
+            max_repos = 30
 
-            repositories = service.get_repositories(
-                access_token=token,
-                max_repos=max_repos,
+        try:
+            repositories = ProjectExtractionService().get_repositories(
+                access_token=token, max_repos=max_repos
             )
-
-            return Response(
-                {
-                    "success": True,
-                    "data": repositories,
-                },
-                status=status.HTTP_200_OK,
-            )
-
         except ProjectExtractionError as error:
             return Response(
-                {
-                    "success": False,
-                    "error": str(error),
-                },
+                {"success": False, "error": str(error)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        except Exception as error:
+        except Exception:
             traceback.print_exc()
-
             return Response(
-                {
-                    "success": False,
-                    "error": str(error),
-                },
+                {"success": False, "error": "GitHub request failed."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-        
+
+        return Response({"success": True, "data": repositories})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
 class GitHubImportProjectsAPIView(APIView):
-    """
-    Extracts resume-ready projects from the selected repositories.
-    """
+    """Extract resume-ready key projects from the selected repositories."""
 
-    def post(self, request, *args, **kwargs):
-        token = request.session.get("github_access_token")
-
+    @token_required
+    def post(self, request):
+        token = _get_github_token(request.user)
         if token is None:
             return Response(
-                {
-                    "success": False,
-                    "error": "GitHub account not connected."
-                },
+                {"success": False, "error": "GitHub account not connected."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        repositories = request.data.get("repositories", [])
-
-        try:
-            service = ProjectExtractionService()
-
-            projects = service.import_projects(
-                access_token=token,
-                repositories=repositories,
-            )
-
+        repositories = request.data.get("repositories") or []
+        if not isinstance(repositories, list):
             return Response(
-                {
-                    "success": True,
-                    "data": projects,
-                },
-                status=status.HTTP_200_OK,
-            )
-
-        except ProjectExtractionError as error:
-            return Response(
-                {
-                    "success": False,
-                    "error": str(error),
-                },
+                {"success": False, "error": "repositories must be a list."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        except Exception as error:
-            traceback.print_exc()
-
+        try:
+            projects = ProjectExtractionService().import_projects(
+                access_token=token, repositories=repositories
+            )
+        except ProjectExtractionError as error:
             return Response(
-                {
-                    "success": False,
-                    "error": str(error),
-                },
+                {"success": False, "error": str(error)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except LLMClientError:
+            return Response(
+                {"success": False, "error": "Project generation failed."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except Exception:
+            traceback.print_exc()
+            return Response(
+                {"success": False, "error": "GitHub request failed."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+        return Response({"success": True, "data": projects})
