@@ -46,6 +46,7 @@ import {
 import EntryAssist from './EntryAssist'
 import TemplateGallery from '../components/editor-panel/TemplateGallery'
 import './wizard.css'
+import CopyPromptButton from '../components/editor-panel/CopyPromptButton'
 
 type StepKey =
     | 'goal'
@@ -850,11 +851,21 @@ function Wizard() {
                     )
                 return (
                     <>
-                        <h1>
-                            {key === 'keyProjects'
-                                ? 'Your best projects'
-                                : 'Smaller projects'}
-                        </h1>
+                        <div className="wz-section-head">
+                            <h1>
+                                {key === 'keyProjects'
+                                    ? 'Your best projects'
+                                    : 'Smaller projects'}
+                            </h1>
+                            <CopyPromptButton
+                                sectionKey={
+                                    key === 'keyProjects'
+                                        ? 'key_projects'
+                                        : 'other_projects'
+                                }
+                                variant="wizard"
+                            />
+                        </div>
                         <p className="wz-lead">
                             {key === 'keyProjects'
                                 ? 'Pick the 2 or 3 you are proudest of. Course projects and hackathons count. Write what you did in plain words, one line each.'
@@ -1214,7 +1225,13 @@ function Wizard() {
                     )
                 return (
                     <>
-                        <h1>Internships and work</h1>
+                        <div className="wz-section-head">
+                            <h1>Internships and work</h1>
+                            <CopyPromptButton
+                                sectionKey="experience"
+                                variant="wizard"
+                            />
+                        </div>
                         <p className="wz-lead">
                             Only if you have some. No experience yet is
                             completely fine, skip this.

@@ -572,3 +572,42 @@
 .wz-assist {
     flex: 1 0 100%;
 }
+
+.wz-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.wz-copy-prompt-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--wz-blue);
+    background: #ffffff;
+    color: var(--wz-blue);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.wz-copy-prompt-btn:hover {
+    background: var(--wz-soft);
+}
+
+.wz-copy-prompt-btn.is-copied {
+    border-color: #16a34a;
+    background: #f0fdf4;
+    color: #15803d;
+}
+

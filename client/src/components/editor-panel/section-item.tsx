@@ -18,6 +18,7 @@ import ExamplesPanel from './ExamplesPanel'
 import { guideFor } from './guided'
 import { useSortable } from '@dnd-kit/sortable'
 import { Lightbulb, Trash2, GripHorizontal, Plus, Minus } from 'lucide-react'
+import CopyPromptButton from './CopyPromptButton'
 
 interface SectionItemProps {
     entry: LocalEntry
@@ -301,6 +302,13 @@ const SectionItem = ({
                     >
                         <Trash2 className="lucide-icon delete-icon" />
                     </button>
+
+                    {!isReorderEnabled && !entry.isCollapsed && (
+                        <CopyPromptButton
+                            sectionKey={sectionKey}
+                            variant="editor"
+                        />
+                    )}
 
                     <button
                         style={{
