@@ -193,6 +193,16 @@ class ChatCompletionLLMClient:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.2,
         }
+        if self.provider == "sarvam" and response_format:
+            properties = response_format.get("json_schema", {}).get("schema", {}).get("properties", {})
+            if "alternative_bullets" in properties or "repairs" in properties or "options" in properties:
+                if "alternative_bullets" in properties:
+                    response_format = {"type": "json_object"}
+                payload["messages"].insert(0, {
+                    "role": "system",
+                    "content": "You are a resume copy editor. Return JSON only. Keep the meaning of each "
+                    "line intact, using complete natural phrases and precise verbs. Never invent facts.",
+                })
         if self.provider == "openrouter":
             payload["max_tokens"] = 4096
             if response_format:

@@ -21,8 +21,8 @@ VALID_PROJECT = {
     "summary": "LLM-assisted resume builder.",
     "timeline": "Jan '26 - Present",
     "bullets": [
-        "Designed a three-layer content model letting one resume render under any theme",
-        "Containerised the pdflatex toolchain, cutting cold render time from 45s to 3s",
+        "Designed a content model letting resumes render under any theme",
+        "Integrated the LaTeX toolchain to render resumes",
     ],
 }
 

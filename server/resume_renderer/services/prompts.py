@@ -229,14 +229,16 @@ Aim for 2–4 distinct bullets per narrative entry as a guideline. Combine relat
 
 Group the source facts into distinct contributions before writing. Pair each action
 with its outcome where the notes support that link. Keep dates and role titles in
-the heading fields. Use each supporting detail or metric once. A single complete
+the heading fields. Use each supporting detail or metric once. Copy quantitative claims verbatim from the source notes, including
+their units and qualifiers. Attach each quantity to the exact product, feature,
+or outcome it originally described. Omit quantities whose scope is ambiguous. A single complete
 bullet is appropriate when the notes describe one contribution. When revising,
 write from the source facts and avoid recycling short bullets from prior content.
 
 End each bullet without a full stop. Keep periods within abbreviations and decimal numbers.
 
 Line-length rules for all bullet points:
-For the initial draft, aim for 100–110 characters per bullet when the source
+For the initial draft, aim for 105–115 characters per bullet when the source
 supports it. Keep a shorter bullet if additional wording would repeat details,
 add filler, or introduce unsupported claims. Actual line width depends on the
 PDF layout and will be measured when fitting is enabled.
@@ -293,7 +295,7 @@ Measured bullet layout for this generation request:
 - Target width for EACH generated bullet: {minimum:.3f}–{maximum:.3f} pt
   ({low:.0%}–{high:.0%} of the measured width; midpoint {((minimum + maximum) / 2):.3f} pt).
 {details}
-For a first draft, about 100–110 characters is a rough starting point for a
+For a first draft, about 105–115 characters is a rough starting point for a
 single line. Adjust to the measured width above and preserve the facts. The
 character range is a writing hint, never a reason to pad or invent details. Keep
 each bullet grammatically complete and preserve factual accuracy. The backend will

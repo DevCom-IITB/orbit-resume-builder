@@ -9,7 +9,11 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from resume_renderer.services.line_fitter import fit_bullets_in_content
+from resume_renderer.services.line_fitter import (
+    fit_bullets_in_content,
+    generate_with_fact_check,
+    narrative_fact_errors,
+)
 from resume_renderer.services.llm_client import LLMClient, LLMClientError
 from resume_renderer.services.llm_rate_limiter import rate_limiter
 from resume_renderer.services.prompts import (
@@ -966,7 +970,7 @@ class GenerateEntryView(APIView):
                 "required": ["generated_content", "improvement_suggestion", "example"],
                 "additionalProperties": False,
             }
-            raw_output = llm.generate_json(prompt, response_schema=response_schema)
+            raw_output = generate_with_fact_check(llm, prompt, response_schema, entry.raw_input)
             response_data = _unpack_llm_response(raw_output)
             if response_data is None:
                 entry.generation_status = "failed"
@@ -1035,6 +1039,22 @@ class GenerateEntryView(APIView):
                     status=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 )
 
+            if isinstance(generated_content, list) and generated_content and all(
+                isinstance(item, dict) and "bullets" in item for item in generated_content
+            ):
+                # Some providers emit an identical narrative entry twice.
+                generated_content = [
+                    item for i, item in enumerate(generated_content) if item not in generated_content[:i]
+                ]
+            fact_errors = narrative_fact_errors(entry.raw_input, generated_content)
+            if fact_errors:
+                SectionEntry.objects.filter(pk=entry.pk, updated_at=entry.updated_at).update(
+                    generation_status="failed",
+                )
+                return Response(
+                    {"error": "invalid_llm_json", "message": ". ".join(fact_errors) + "."},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
             raw_output = generated_content
             if fit_to_line:
                 draft = raw_output
@@ -1081,7 +1101,7 @@ class GenerateEntryView(APIView):
                 is_valid, is_empty, _ = validate_and_classify_llm_output(
                     raw_output, gen_schema, stdef.key
                 )
-                if not is_valid or is_empty:
+                if not is_valid or is_empty or narrative_fact_errors(entry.raw_input, raw_output):
                     raw_output = draft
                     fitting = {"status": "partial", "bullets": [],
                                "reason": "The fitted output was invalid; the initial draft was retained."}

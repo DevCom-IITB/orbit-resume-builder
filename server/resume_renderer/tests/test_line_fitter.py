@@ -1302,7 +1302,7 @@ def test_targeted_repair_rejects_dropped_qualifiers(original, candidate):
     assert fitter._targeted_entry_repairs(llm, [original], [measured], original, 0.9, 1) == {0: []}
 
 
-def test_near_fit_wording_is_measured_before_requesting_model(monkeypatch):
+def test_targeted_near_fit_uses_measured_paraphrase_without_new_facts(monkeypatch):
     original = "Built a dashboard showing live library seat availability"
     adjusted = original.replace("Built", "Developed")
     width = {original: 0.89, adjusted: 0.94}
@@ -1319,13 +1319,14 @@ def test_near_fit_wording_is_measured_before_requesting_model(monkeypatch):
 
     monkeypatch.setattr(fitter, "measure_entries", measure)
     llm = Mock()
+    llm.generate_json.side_effect = [{"bullets": [original]}, {"options": [adjusted]}]
     result, report = fitter.fit_bullets_in_content(
         data(original), "key_projects", llm, resume=None, entry_id="e",
         source_notes=original, targeted=True,
     )
     assert result[0]["bullets"] == [adjusted]
     assert report["status"] == "complete"
-    llm.generate_json.assert_not_called()
+    assert llm.generate_json.call_count == 2
 
 
 def test_fitting_metadata_is_only_allowed_when_source_supports_it():
@@ -1343,3 +1344,57 @@ def test_regrouping_detects_dropped_contribution():
     combined = ["Released a Document screen-reader update and verified 24 accessibility cases with NVDA and VoiceOver"]
     assert not fitter._retains_regrouped_contributions(original, shortcut)
     assert fitter._retains_regrouped_contributions(original, combined)
+
+
+def test_rebalance_checks_both_lines_before_accepting(monkeypatch):
+    original = data("Managed workshop schedules", "Booked a room and notified registered participants")
+    proposed = ["Managed workshop schedules; booked a room", "Notified registered participants"]
+
+    def measure(_resume, entries):
+        texts = entries["e"][1][0]["bullets"]
+        widths = [0.95, 0.94] if texts == proposed else [0.6, 1.3]
+        return {
+            ("e", 0, "bullets", i): {
+                **measurement(w, 1 if w <= 1 else 2),
+                "line_measurement": "rendered_pdf",
+                "fit_line_fill_ratios": [w] if w <= 1 else [1, w - 1],
+            }
+            for i, w in enumerate(widths)
+        }
+
+    monkeypatch.setattr(fitter, "measure_entries", measure)
+    client = Mock()
+    result, report = fitter.fit_bullets_in_content(
+        original, "positions_of_responsibility", client, resume=None,
+        entry_id="e", source_notes="Workshop logistics", targeted=True,
+    )
+    assert result[0]["bullets"] == proposed
+    assert report["status"] == "complete"
+    client.generate_json.assert_not_called()
+
+
+def test_rebalance_does_not_detach_a_dependent_clause():
+    bullets = ["Managed schedules", "Booked a venue and inspected it before opening"]
+    assert not list(fitter._rebalance_pairs(bullets, [measurement(0.5), measurement(1.3, 2)], 0.9))
+
+
+def test_source_fact_gate_catches_adoption_and_missing_recommendation():
+    notes = "Built Office features used by million people worldwide. Shipped Word AI updates. Got LOR."
+    bad = [{"bullets": ["Shipped Word AI updates to millions of users worldwide"]}]
+    errors = fitter.narrative_fact_errors(notes, bad)
+    assert any("exact source quantities" in error for error in errors)
+    assert any("letter of recommendation" in error for error in errors)
+    good = [{"bullets": [
+        "Developed Office features used by one million people worldwide",
+        "Shipped Word AI updates",
+        "Received a letter of recommendation",
+    ]}]
+    assert not fitter.narrative_fact_errors(notes, good)
+    good[0]["bullets"][0] = "Shipped Word AI updates used by one million people worldwide"
+    assert any("audience size separate" in error for error in fitter.narrative_fact_errors(notes, good))
+
+
+def test_source_fact_gate_rejects_unreported_derived_metrics():
+    notes = "Compared seat counts across three rooms and matched 114 of 120 checks"
+    content = [{"bullets": ["Compared three rooms and matched 114 of 120 checks (95%)"]}]
+    assert fitter.narrative_fact_errors(notes, content)
